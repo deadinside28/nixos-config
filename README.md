@@ -1,244 +1,254 @@
 🇬🇧 [Read this in English](README_EN.md)
 
-# ❄️ NixOS Gaming Config
+# ❄️ NixOS Gaming Config & Pixel Shell
 
-Моя персональная конфигурация **NixOS**: игровой десктоп на **Hyprland** и оболочке **DankMaterialShell (DMS)**, который по ощущениям работает как цельное окружение рабочего стола, а не как набор тайлинга и панелек. Шрифты, цвета, курсор, диалоги выбора файлов и анимации одинаковые везде — в нативных приложениях, Flatpak, cpak и AppImage.
+![NixOS](https://img.shields.io/badge/NixOS-Unstable%20(Flakes)-5277C3?logo=nixos&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-0.56%20(Lua)-58E1FF?logo=hyprland&logoColor=white)
+![Quickshell](https://img.shields.io/badge/Shell-Pixel%20Shell%20(MD3E)-6750A4?logo=qt&logoColor=white)
+![Kernel](https://img.shields.io/badge/Kernel-CachyOS%20%2B%20scx-1793D1)
 
-Всё описано декларативно: **Flakes** + **Home Manager**, конфиг Hyprland написан на **Lua**. Внешний вид задаётся в одном месте (`flake.nix`) и разъезжается по всей системе сам.
+Декларативная конфигурация **NixOS** (Flakes + Home Manager): игровой десктоп на **Hyprland 0.56** (конфиг на Lua) с собственной оболочкой **Pixel Shell** на [Quickshell](https://quickshell.org) и библиотекой компонентов **Material 3 Expressive (`Pixel.MD3E`)** в духе режима рабочего стола Pixel / Aluminium OS.
 
-## 💻 Моё железо
-* **CPU:** AMD Ryzen 7 5700X3D
-* **GPU:** AMD Radeon RX 7800 XT
-* **Мониторы:**
-  * 🖥️ LG Ultrawide (2560x1080 @ 100Hz) — основной
-  * 🖥️ Acer (1920x1080 @ 100Hz) — дополнительный
+Главная цель конфига — ощущение цельного окружения рабочего стола, а не разрозненного набора оконного менеджера и панелек: шрифты, палитра из обоев, курсор, анимации и диалоги выбора файлов совпадают везде — в нативных GTK/Qt-программах, Flatpak, `cpak` и AppImage.
 
-## 🎯 Идея: одна точка правды
+---
 
-Всё, что может отличаться, задаётся в одном месте и прокидывается во все модули:
+## 📑 Содержание
 
-* `username` в `flake.nix` — имя пользователя нигде больше не зашито;
-* `appearance` в `flake.nix` — шрифт интерфейса и его начертание, моноширинный шрифт, кегли, курсор;
-* `hosts/<имя>/host.nix` — особенности конкретной машины: мониторы и их воркспейсы, видеокарта AMD, андервольт. Имя папки — это имя хоста.
+- [Железо](#-железо)
+- [Архитектура: единая точка правды](#-архитектура-единая-точка-правды)
+- [Pixel Shell и встроенные приложения](#-pixel-shell-и-встроенные-приложения)
+- [Система, игры и совместимость](#-система-игры-и-совместимость)
+- [Мониторы и воркспейсы](#%EF%B8%8F-мониторы-и-воркспейсы)
+- [Горячие клавиши](#%EF%B8%8F-горячие-клавиши)
+- [Структура репозитория](#-структура-репозитория)
+- [Установка и обновление](#-установка-и-обновление)
+- [Проверки и тесты](#-проверки-и-тесты)
+- [Известные ограничения](#%EF%B8%8F-известные-ограничения)
 
-```nix
-appearance = {
-  uiFont = "Google Sans";
-  uiFontStyle = "Medium";   # Regular / Medium / Bold
-  uiFontSize = 12;
-  monoFont = "JetBrainsMono Nerd Font";
-  monoFontStyle = "Medium";
-  monoFontSize = 12;
-  termFontSize = 14;
-  cursorTheme = "Adwaita";
-  cursorSize = 24;
-};
-```
+---
 
-Поменял строчку — после пересборки шрифт или курсор меняется в GTK, Qt, Flatpak, cpak, AppImage, терминале и на экране входа одновременно. Цвета, иконки и светлая/тёмная тема — забота DMS: они меняются из его настроек и тоже доходят до всех.
+## 💻 Железо
 
-## 🚀 Возможности
+| Компонент | Модель |
+| :--- | :--- |
+| **CPU** | AMD Ryzen 7 5700X3D (Curve Optimizer `-25` через `ryzen_smu`) |
+| **GPU** | AMD Radeon RX 7800 XT (`amdgpu`, `ppfeaturemask`, LACT) |
+| **Основной монитор** | LG Ultrawide `2560×1080 @ 100 Hz` (`HDMI-A-1`) |
+| **Дополнительный монитор** | Acer `1920×1080 @ 100 Hz` (`HDMI-A-2`) |
 
-### ⚙️ Система и производительность
-* **Ядро:** `linuxPackages_cachyos` из [Chaotic-Nyx](https://github.com/chaotic-cx/nyx) + планировщик `sched-ext` (scx_rustland) для отзывчивости и высокого FPS.
-* **Андервольт:** при каждой загрузке и после сна systemd-сервис запускает `scripts/ruv.py`, который выставляет Curve Optimizer (-25) через `ryzen_smu`.
-* **Видеокарта:** LACT для кулеров и частот, разблокированный `ppfeaturemask`.
-* **Тихая загрузка:** Plymouth с логотипом материнской платы, без текстовых логов.
+---
 
-### 🪟 Рабочий стол
-* **[Hyprland](https://hyprland.org/) 0.56** с конфигом на Lua и лентой окон (`scrolling`-layout): окна выстраиваются в горизонтальную ленту, которая прокручивается.
-* **[DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell):** панель, лаунчер, уведомления, буфер обмена, обзор окон, экран блокировки и экран входа (`dms-greeter`). Через matugen DMS красит в цвета обоев GTK, Qt, Kitty и Zed.
-* **Анимации Material 3 Expressive, как на Pixel:** пружины пересчитаны из токенов Android (`ExpressiveMotionTokens`). Окна появляются без «дребезга» в конце, воркспейсы листаются по вертикали.
-* **Перетаскивание файлов между воркспейсами** (свой плагин DMS `dndSpring`, подробнее ниже).
-* **Прозрачность и размытие** окон, полноэкранные остаются непрозрачными.
+## 🎯 Архитектура: единая точка правды
 
-### 🎨 Единый вид для всех приложений
-* **Шрифт Google Sans** (системный шрифт Pixel) начертанием Medium во всей системе. Правило fontconfig подменяет «обычное» начертание на выбранное, поэтому среднежирный текст получают и GTK, и Qt, и Chrome, и Electron, и Flatpak.
-* **Qt через GTK:** Qt-приложения берут шрифт, иконки и палитру из GTK — отдельный qt6ct не нужен.
-* **Flatpak** видит темы, иконки, шрифты, настройки GTK/Qt и курсор хоста — только на чтение. Лишних прав приложения не получают: к файлам они ходят через общий диалог, а точечные разрешения можно дать во Flatseal.
-* **Совместимость с FHS:** `/usr/share/fonts`, `/usr/share/icons` и `/usr/share/themes` смонтированы из системы — AppImage, Steam, OnlyOffice и прочий софт «не для NixOS» находят шрифты и иконки там, где привыкли.
+Всё, что зависит от пользователя, внешнего вида или конкретной машины, задаётся один раз и пробрасывается во все модули через `specialArgs`:
 
-### 📂 Одинаковые диалоги выбора файлов
-Везде открывается один и тот же хостовый GTK-диалог через xdg-desktop-portal:
-* **нативные GTK3/GTK4 и Qt-приложения** — через переменные сессии;
-* **Flatpak** — через портал;
-* **cpak** — политика в `modules/cpak-policy.nix` сама выдаёт всем приложениям право на хостовый диалог. Она срабатывает при входе и при каждой установке или обновлении приложения;
-* **AppImage** — через шим `appimage-run`, через который проходят все ярлыки.
+* `username` и `configDir` в [`flake.nix`](flake.nix) — имя пользователя и путь к флейку (`~/nixos-config` по умолчанию) нигде больше не зашиты.
+* `appearance` в [`flake.nix`](flake.nix) — единые шрифты (`Google Sans Medium`, `JetBrainsMono Nerd Font`), кегли и курсор (`Adwaita 24`) для GTK, Qt, терминала, Flatpak, `cpak` и AppImage.
+* `hosts/<имя>/host.nix` — железо конкретной машины (мониторы, стартовые воркспейсы, AMD GPU, параметры андервольта). Имя папки становится именем хоста.
+* `system.json` — системные настройки, которыми можно управлять прямо из GUI («Настройки → Система») и которые читает [`modules/system/gui-settings.nix`](modules/system/gui-settings.nix).
 
-### 📦 Пакеты и форматы приложений
-* **Nix** — системные пакеты, **Home Manager** — пользовательские настройки.
-* **Flatpak** декларативно через `nix-flatpak`, с еженедельным автообновлением.
-* **[cpak](https://github.com/Containerpak/cpak)** — приложения в контейнерах, с общей политикой для всех.
-* **AppImage** запускаются напрямую, как на любом обычном дистрибутиве: `chmod +x` и `./образ.AppImage`. Загрузчик даёт `nix-ld`, рантайм монтирует себя через FUSE. Ничего не распаковывается и не кэшируется. Если образу не хватает библиотеки, её дописывают в `programs.nix-ld.libraries` (найти можно через `nix-locate`).
-* **Distrobox и Docker** (в том числе для WinBoat).
+---
 
-### 🗂 Приложения
-* **Файловый менеджер Nemo** с превью (`nemo-preview`); «Открыть в терминале» открывает Kitty. Есть расширение для AppImage: в контекстном меню есть «Добавить в меню приложений» и «Убрать из меню приложений». Ярлык с иконкой и описанием берётся из самого образа, а образ остаётся на месте.
-* **Zed** — редактор кода; тему `DankShell Dark/Light` для него генерирует DMS.
-* **btop поверх экрана** (`SUPER + M` или `SUPER + SHIFT + Esc`): процессор, видеокарта AMD, память, сеть и процессы в выезжающем окне на мониторе с фокусом. Цвета берёт из терминала, то есть от DMS.
-* Qalculate!, Celluloid, Papers, Baobab, Loupe, GNOME Text Editor, GNOME Calendar, OnlyOffice, qBittorrent, Google Chrome, Telegram, YouTube Music.
-* **Терминал:** Kitty + Fish + Fastfetch (в терминалах VS Code и Zed Fastfetch не запускается).
-* **Живые обои** из Steam Workshop через `linux-wallpaperengine`.
+## 📱 Pixel Shell и встроенные приложения
 
-### 🎮 Гейминг и стриминг
-* Steam (с сессией Gamescope), Gamemode, MangoHud, Lutris, Heroic, ProtonPlus, Protontricks.
-* **Sunshine** стартует автоматически: трансляция игр в Moonlight, порты в брандмауэре открыты, устройства находятся в сети через Avahi (MoonDeck).
-* **Steam Remote Play** на Wayland: Steam запускается с `-pipewire` и захватывает экран через портал.
-* **Запись экрана** через GPU Screen Recorder в AV1, 60 FPS.
+Собственная оболочка (`modules/shell`), построенная на **Quickshell** и переиспользуемой QML-библиотеке **Pixel.MD3E** (`modules/shell/md3e`) с динамической палитрой из обоев (`matugen`) и пружинными анимациями Material 3 Expressive:
+
+* **Панель задач и рамка экрана (`ScreenHost` + `Taskbar`)** — единое окно-хост с общим размытием (без швов между панелью и выезжающими меню), расположение у любого края, индикаторы окон, трей, уведомления и таблетка статуса.
+* **Лаунчер (`SUPER + Space`)** — нечёткий поиск приложений, часто используемые, папки, калькулятор (`=2+2`), запуск команд в терминале (`>htop`) и поиск в интернете.
+* **Быстрые настройки (`SUPER + N`)** — плитки в стиле Android 16, слайдеры громкости и яркости (включая внешние мониторы по DDC/CI), медиаплеер MPRIS и центр уведомлений.
+* **Обвести и найти / перевод экрана (`SUPER + A` / `SUPER + SHIFT + T`)** — как на Pixel: поиск выделенной области в Google Lens и перевод текста прямо поверх экрана (RapidOCR + быстрые модели Tesseract + Google Translate).
+* **Диспетчер задач (`CTRL + SHIFT + Esc` / `SUPER + SHIFT + Esc`)** — живая телеметрия ЦП, ОЗУ, ГПУ (3D, копирование, видеодекодер/кодер, VRAM), дисков, сети, процессов, автозагрузки и служб `systemd`.
+* **«Настройки» (`SUPER + S`)** — единое окно настройки всей системы: сеть/Wi‑Fi, Bluetooth, мониторы (с перетаскиванием, VRR и автооткатом), звук, обои и **Wallpaper Engine** из Steam Workshop, редактор меню приложений, режимы окон, клавиатура/мышь, память, службы и раздел **«Система»** (правит `system.json` и пересобирает NixOS через `pixel-rebuild` с прогрессом и окном Polkit).
+* **Свои приложения вместо GNOME-аналогов:**
+  * **«Файлы» (`SUPER + E`)** — файловый менеджер, свойства файлов, SFTP/SSH, интеграция AppImage в меню приложений и собственный портал выбора файлов ([`docs/filechooser.md`](docs/filechooser.md)).
+  * **«Магазин»** — витрина Flathub (AppStream + `appstream://`) и поиск по Flathub, Nixpkgs и Chaotic-Nyx с установкой пакетов в `system.json`.
+  * **«Заметки»** — Markdown-заметки в `~/Documents/Заметки` с папками, поиском и закреплением.
+  * **«Календарь»** — месяц/неделя/день/повестка, импорт/экспорт `.ics` и отдельная служба напоминаний `pixel-reminders`.
+  * **«Архиватор»** — отдельное окно для `zip`, `7z`, `rar`, `tar.*`.
+* **Quick Share с Android** — встроенная служба `pixel-quickshare` для приёма и отправки файлов по локальной сети ([`docs/quickshare.md`](docs/quickshare.md)).
+* **Перетаскивание файлов между воркспейсами (`dndSpring`)** — пружинящие воркспейсы у верхнего края и автопрокрутка ленты у боковых краёв.
+* **Прочее:** обзор окон (`SUPER + TAB`), история буфера обмена (`SUPER + V`, `cliphist`), экран блокировки (`SUPER + ALT + L`), меню питания (`SUPER + SHIFT + Q`), агент Polkit, OSD и автоподключение всех дисков/SSD (`pixel-automount`).
+
+---
+
+## ⚙️ Система, игры и совместимость
+
+### Производительность и система
+* **Ядро:** `linuxPackages_cachyos` из [Chaotic-Nyx](https://github.com/chaotic-cx/nyx) + планировщик `sched-ext` (`scx-loader`).
+* **Андервольт Ryzen:** systemd-сервис при загрузке и выходе из сна запускает [`scripts/ruv.py`](scripts/ruv.py) (`ryzen_smu`).
+* **Вход и загрузка:** тихий Plymouth с логотипом материнской платы, автологин через `greetd` (`tuigreet` при выходе из сессии).
+* **Hyprland 0.56 (Lua):** раскладка `scrolling` по умолчанию + переключение режимов окон на лету (Лента / Мозаика / Главное окно / Смешанный / Плавающие) через `SUPER + SHIFT + Space`.
+
+### Гейминг и медиа
+* **Steam** (с Gamescope и `-pipewire` для Steam Remote Play), Gamemode, MangoHud / MangoJuice, Lutris, Heroic, ProtonPlus, Protontricks, LACT.
+* **Sunshine** (автозапуск, открытые порты, Avahi для Moonlight / MoonDeck).
+* **Запись экрана** через GPU Screen Recorder (AV1, 60 FPS) с панелью выбора области и звука.
+* **Разработка и ИИ:** Zed, Kitty + Fish + Fastfetch, Google Antigravity 2.0 (`antigravity-nix`), Claude Code, Codex, Ollama ROCm, Docker, Distrobox, WinBoat.
+
+### Единый вид и форматы приложений
+* **Google Sans Medium** подменяет обычное начертание через `fontconfig`, Qt наследует тему и шрифт от GTK.
+* **Единый диалог выбора файлов** через `xdg-desktop-portal` для GTK3/GTK4, Qt (через свой плагин `qt-portal-theme`), Flatpak, `cpak` и AppImage; опционально — системные диалоги для Wine ([`docs/filechooser.md`](docs/filechooser.md)).
+* **Flatpak** (`nix-flatpak` + автообновление), **[cpak](https://github.com/Containerpak/cpak)**, **AppImage** (прямой запуск через `nix-ld` + FUSE без распаковки и кеша, FHS-совместимость для `/usr/share/{fonts,icons,themes}`).
+
+---
 
 ## 🖥️ Мониторы и воркспейсы
 
-Воркспейсы жёстко распределены по двум мониторам, поэтому всегда понятно, где какое приложение, и во время игры ничего не теряется. Раскладка задаётся в `hosts/nixos/host.nix`: из него генерируются мониторы и правила воркспейсов для Hyprland (`hypr/host.lua`) и мониторы экрана входа.
+Настраиваются в [`hosts/nixos/host.nix`](hosts/nixos/host.nix) (генерирует `hypr/host.lua`):
 
-**Основной монитор (LG Ultrawide, HDMI-A-1):**
-* Воркспейсы **1–4** и игровой **5 (Gaming)**. Переключение: `SUPER + [1, 2, 3, 4, G]`.
-* 🎮 На воркспейс **5** автоматически уезжают процессы с флагом `game`, лаунчеры (Lutris, Heroic, Bottles) и Gamescope. Всё, что открывается на нём, становится плавающим окном.
-
-**Дополнительный монитор (Acer, HDMI-A-2):**
-* Воркспейсы **6–9**. Переключение: `SUPER + [F1, F2, F3, F4]`.
-* Приложения сами открываются на своих местах:
-  * **6 (F1):** Discord
-  * **7 (F2):** Telegram
-  * **8 (F3):** YouTube Music
-  * **9 (F4):** главное окно Steam
-
-## 🖱️ Перетаскивание файлов между воркспейсами (`dndSpring`)
-
-Свой плагин DMS (`modules/dms/plugins/dndSpring`), который добавляет пружинящие воркспейсы, как в macOS:
-
-* **Верхний край экрана.** Тащишь файл к верху — появляется ряд воркспейсов этого монитора. Задерживаешь файл над нужным — воркспейс открывается, а файл остаётся в руке, и его можно бросить в любое окно там. Пока просто ведёшь файл вдоль ряда, ничего не срабатывает.
-* **Левый и правый края.** Держишь файл у края — лента окон прокручивается в эту сторону и разгоняется, чем дольше держишь.
-* Работает и на рамке DMS, и с панелью: на краю с панелью полоска встаёт рядом с ней и не мешает её кнопкам.
-* Если отпустить файл прямо над полоской, плагин его не принимает — источник ничего не копирует и не удаляет.
-
-Плагин включается сам при пересборке. Выключить можно в Настройки DMS → Плагины, выбор сохраняется. Скорость подстраивается числами в начале `DndSpring.qml`.
-
-Перетащить **окно** на другой воркспейс можно в обзоре (`SUPER + TAB`): миниатюры окон перетаскиваются между воркспейсами мышью.
+* **Основной монитор (`HDMI-A-1`, LG Ultrawide):**
+  * Воркспейсы **1–4** и игровой **5 (Gaming)** — `SUPER + [1–4, G]`.
+  * Игры (`content = game`), Gamescope и лаунчеры (Lutris, Heroic, Bottles) автоматически открываются на воркспейсе **5** в плавающем режиме.
+* **Дополнительный монитор (`HDMI-A-2`, Acer):**
+  * Воркспейсы **6–9** — `SUPER + [F1–F4]`:
+    * `6 (F1)` — Discord
+    * `7 (F2)` — Telegram
+    * `8 (F3)` — YouTube Music
+    * `9 (F4)` — Steam
 
 ---
 
 ## ⌨️ Горячие клавиши
 
-Главная клавиша-модификатор — **SUPER (Windows)**.
+Основной модификатор — **`SUPER` (Win)**. Все бинды описаны в [`modules/hyprland/binds.lua`](modules/hyprland/binds.lua).
 
-### 🚀 Быстрый запуск
-| Хоткей | Действие |
+### 🚀 Запуск и оболочка
+| Сочетание | Действие |
 | :--- | :--- |
-| `SUPER + W` | Браузер (Google Chrome) |
+| `SUPER + Space` | Лаунчер приложений |
+| `SUPER + W` | Google Chrome |
 | `SUPER + T` | Терминал (Kitty) |
-| `SUPER + E` | Файловый менеджер (Nemo) |
-| `SUPER + C` | Редактор кода (Zed) |
-| `SUPER + Space` | 🔍 Глобальный поиск (DMS) |
+| `SUPER + E` | «Файлы» |
+| `SUPER + C` | Zed |
+| `SUPER + S` | «Настройки» |
+| `SUPER + Y` | «Настройки → Обои и стиль» |
+| `SUPER + N` | Быстрые настройки и уведомления |
+| `SUPER + V` | История буфера обмена |
+| `SUPER + TAB` | Обзор окон |
+| `CTRL + SHIFT + Esc` / `SUPER + SHIFT + Esc` | «Диспетчер задач» Pixel Shell |
+| `SUPER + M` | `btop` в выезжающем воркспейсе (`special:monitor`) |
+| `SUPER + SHIFT + Q` | Меню питания |
+| `SUPER + ALT + L` | Блокировка экрана |
 
-### 🛠 Утилиты и меню (DMS)
-| Хоткей | Действие |
+### 📸 Скриншоты, запись экрана и Lens
+| Сочетание | Действие |
 | :--- | :--- |
-| `SUPER + V` | Буфер обмена |
-| `SUPER + M` / `SUPER + SHIFT + Esc` | Мониторинг (btop поверх экрана) |
-| `SUPER + S` | Настройки DMS |
-| `SUPER + N` | Центр уведомлений |
-| `SUPER + Y` | Выбор обоев |
-| `SUPER + TAB` | Обзор всех окон |
-| `SUPER + SHIFT + Q` | ⚡ Меню выключения |
-| `SUPER + ALT + L` | 🔒 Заблокировать экран |
-
-### 📸 Скриншоты и запись экрана (AV1, 60 FPS)
-*Grim, Slurp и GPU Screen Recorder.*
-| Хоткей | Действие |
-| :--- | :--- |
-| `SUPER + SHIFT + S` | Скриншот области (в буфер + уведомление) |
+| `SUPER + SHIFT + S` | Скриншот области (в буфер + `~/Pictures/Screenshots`) |
 | `SUPER + SHIFT + A` | Скриншот всего экрана |
 | `SUPER + SHIFT + D` | Скриншот активного окна |
-| `ALT + F9` | 🔴 Начать/остановить запись **без** микрофона |
-| `ALT + F10` | 🎙️ Начать/остановить запись **с** микрофоном |
+| `SUPER + A` | Обвести и найти (Google Lens) |
+| `SUPER + SHIFT + T` | Перевод текста на экране |
+| `ALT + F9` | Панель выбора параметров записи экрана / стоп |
+| `ALT + F10` | Быстрый старт/стоп записи с прошлыми настройками |
 
-### 🪟 Управление окнами
-| Хоткей | Действие |
+### 🪟 Окна и воркспейсы
+| Сочетание | Действие |
 | :--- | :--- |
-| `SUPER + Q` | Закрыть окно |
-| `SUPER + Escape` | «Убить» зависшее окно (`hyprctl kill`) |
-| `SUPER + ALT + Space` | Плавающий режим |
-| `SUPER + F` | Полный экран |
-| `SUPER + D` | Развернуть, оставив панель |
-| `SUPER + J` | Сменить направление разделения |
-| `SUPER + Стрелки` | Фокус между окнами |
-| `SUPER + SHIFT + Стрелки` | Переместить окно |
-| `ALT + Tab` | Переключение между окнами |
-| `SUPER + ЛКМ / ПКМ` | Перетащить / изменить размер окна |
+| `SUPER + Q` / `SUPER + Esc` | Закрыть окно / принудительно убить (`hyprctl kill`) |
+| `SUPER + ALT + Space` | Переключить плавающий режим окна |
+| `SUPER + SHIFT + Space` | Сменить режим окон текущего стола |
+| `SUPER + F` / `SUPER + D` | Полный экран / развернуть с панелью |
+| `SUPER + J` | Переключить направление разделения |
+| `SUPER + Стрелки` / `SUPER + SHIFT + Стрелки` | Фокус / перемещение окна |
+| `ALT + Tab` | Следующее окно |
+| `SUPER + ЛКМ / ПКМ` | Перетаскивание / изменение размера окна |
+| `SUPER + [1–4, G]` / `SUPER + [F1–F4]` | Переключить воркспейс (1-й / 2-й монитор) |
+| `SUPER + SHIFT + [1–4, G, F1–F4]` | Перенести окно на воркспейс |
+| `SUPER + CTRL + ←/→/↓` | Соседний / пустой воркспейс на мониторе |
+| `SUPER + Колесо` | Листать воркспейсы |
 
-### 🗂 Воркспейсы
-* **Переключение:** `SUPER + [1-4, G]` (основной монитор), `SUPER + [F1-F4]` (второй).
-* **Отправить окно:** `SUPER + SHIFT + [1-4, G, F1-F4]`.
-* **Соседние:** `SUPER + CTRL + ←/→` — листать воркспейсы текущего монитора, `SUPER + CTRL + ↓` — первый пустой.
-* **Окно на соседний:** `SUPER + CTRL + SHIFT + ←/→` или колесо мыши с теми же клавишами.
-* **Мышь:** колесо с зажатым `SUPER` или `SUPER + CTRL` листает воркспейсы.
+---
 
 ## 🗃 Структура репозитория
 
+```text
+flake.nix                      Входы, username, appearance, system.json, сборка хостов и checks
+system.json                    Системные параметры из GUI («Настройки → Система»)
+configuration.nix              Точка сборки системных модулей NixOS
+home.nix                       Точка сборки модулей Home Manager
+
+hosts/nixos/                   Конфигурация машины (имя папки = имя хоста)
+  host.nix                     Мониторы, воркспейсы, AMD GPU, параметры андервольта
+  default.nix                  Подключение железа (hardware-configuration.nix, disks.nix)
+
+modules/system/                Системные модули NixOS
+  boot.nix                     Загрузчик, ядро CachyOS, Plymouth, андервольт
+  desktop.nix                  Hyprland, greetd, порталы, шрифты
+  gui-settings.nix             Применение system.json к опциям NixOS
+  gaming.nix                   Steam, Gamescope, Sunshine, LACT
+  packages.nix                 Системные пакеты
+  services.nix                 Звук, Flatpak, cpak, Docker, сети и службы
+  appimage.nix                 Прямой запуск AppImage и шим appimage-run
+  appimage-menu.nix            Интеграция AppImage в меню и MIME по умолчанию
+  fhs-compat.nix, nix-ld.nix   Совместимость с FHS и сторонними бинарниками
+  google-sans.nix              Шрифт Google Sans
+  quickshare.nix               Служба Quick Share
+  wine-portal.nix              Сборка Wine с системным диалогом выбора файлов
+  network.nix, users.nix       Сеть, локаль, пользователь
+
+modules/                       Модули Home Manager
+  appearance.nix               GTK/Qt, fontconfig, курсор
+  cpak-policy.nix              Общая политика порталов для cpak
+  terminal.nix, btop.nix       Kitty, Fish, Fastfetch, btop
+  hyprland/                    Конфиг Hyprland на Lua (hyprland.lua, binds.lua, windowrules.lua, host.nix)
+  shell/                       Pixel Shell (Quickshell)
+    default.nix                Службы, скрипты pixel-*, шаблоны matugen, desktop-файлы
+    qml/                       Интерфейс: common/, widgets/, services/, modules/
+    md3e/                      Самостоятельная QML-библиотека Material 3 Expressive (Pixel.MD3E)
+    portal/                    Собственный xdg-desktop-portal FileChooser
+    qt-portal-theme/           Qt-плагин темы для портальных диалогов
+    quickshare/                Rust-служба Quick Share (rqs_lib)
+    lens/                      OCR + перевод экрана (RapidOCR / Tesseract)
+    icons/, shaders/, matugen/ Значки, GLSL-шейдеры, шаблоны цветов
+
+patches/wine/                  Патчи Wine для xdg-desktop-portal FileChooser
+scripts/ruv.py                 Андервольт Ryzen через ryzen_smu
+docs/                          Дополнительная документация (filechooser, quickshare, releases)
 ```
-flake.nix                 входы, username, appearance; по хосту на папку в hosts/
-configuration.nix         список системных модулей
-home.nix                  список модулей Home Manager
 
-hosts/nixos/              моя машина (имя папки = имя хоста)
-  host.nix                мониторы и воркспейсы, AMD GPU, андервольт
-  default.nix             подключает железо:
-  hardware-configuration.nix, disks.nix
+---
 
-scripts/
-  ruv.py                  андервольт Ryzen через ryzen_smu
-  safe-update.sh          обновление: сборка → разница → пробный запуск → switch
-.github/workflows/        проверка конфига на каждый push, еженедельное обновление
+## 📦 Установка и обновление
 
-modules/system/
-  boot.nix                загрузчик, ядро, Plymouth, андервольт
-  desktop.nix             Hyprland, DMS, экран входа, порталы, шрифты
-  google-sans.nix         шрифт Google Sans из google/fonts
-  fhs-compat.nix          /usr/share/{fonts,icons,themes} для чужого софта
-  nemo.nix                Nemo, превью и меню для AppImage
-  appimage.nix            прямой запуск AppImage и шим appimage-run
-  nix-ld.nix              библиотеки для сторонних бинарников
-  gaming.nix              Steam, Gamescope, Sunshine, LACT
-  packages.nix            системные пакеты
-  services.nix            звук, Flatpak, cpak, gvfs, Docker
-  flatpak-overrides.nix   права Flatpak: общий вид для всех, файлы через портал
-  network.nix, users.nix  сеть, локаль, пользователь
-
-modules/
-  appearance.nix          шрифты GTK/fontconfig, начертание, курсор
-  cpak-policy.nix         общая политика диалогов для приложений cpak
-  terminal.nix            Kitty, Fish, Fastfetch
-  dms/
-    hyprland.lua          основной конфиг Hyprland и анимации
-    binds.lua             горячие клавиши
-    windowrules.lua       правила окон и воркспейсов
-    default.nix           раскладка конфигов, xdph, включение плагина
-    host.nix              генерирует hypr/host.lua из host.nix
-    plugins/dndSpring/    плагин перетаскивания файлов
-```
-
-## 📦 Как применить
-
-> **Своя машина.** Всё железо лежит в `hosts/<имя>/`. Скопируйте `hosts/nixos` в папку с именем своего хоста, положите туда свой `hardware-configuration.nix` (`nixos-generate-config --show-hardware-config`), поправьте или очистите `disks.nix` и опишите мониторы, видеокарту и андервольт в `host.nix` (андервольт лучше выключить: `undervolt = null;` — смещение подбирается под конкретный процессор). В `flake.nix` поменяйте `username`. Собирать — `.#<имя папки>`.
-
-Конфиг хранится в домашней папке как обычный git-репозиторий:
+> **Для другой машины:** скопируйте `hosts/nixos` в `hosts/<имя-хоста>`, замените `hardware-configuration.nix` (`nixos-generate-config --show-hardware-config`), поправьте `disks.nix` и `host.nix` (андервольт лучше отключить: `undervolt = null;`). В `flake.nix` укажите свой `username` и при необходимости `configDir`.
 
 ```bash
-# 1. Клонируем
+# 1. Клонировать репозиторий
 git clone https://github.com/deadinside28/nixos-config.git ~/nixos-config
 cd ~/nixos-config
 
-# 2. Обновляем lock-файл (по желанию)
-nix flake update
-
-# 3. Применяем
+# 2. Применить конфигурацию
 sudo nixos-rebuild switch --flake .#nixos
 ```
 
-> Flakes видят только файлы, которые знает git. Новый модуль нужно добавить через `git add`, иначе при сборке его «не будет».
+### Обновление входов
+```bash
+# Обновить все входы и пересобрать
+nix flake update && sudo nixos-rebuild switch --flake .#nixos
+
+# Обновить только один вход (например, Antigravity)
+nix flake update antigravity-nix && sudo nixos-rebuild switch --flake .#nixos
+```
+
+> Внутри системы пересборку и обновление также можно запускать через `pixel-rebuild switch` или из GUI в **«Настройки → Система»**.
+> Flakes учитывают только файлы, известные git — новые файлы нужно добавлять через `git add`.
+
+---
+
+## 🧪 Проверки и тесты
+
+В [`flake.nix`](flake.nix) определены автоматические проверки оболочки, порталов и скриптов:
+
+```bash
+nix flake check
+```
+
+Проверяются: `shell-load` (запуск Quickshell под headless Sway без ошибок QML), `md3e`, `portal`, `portal-qt`, `quickshare`, `fileops`, `storage`, `store`, `reminders`, `calendar`.
+
+---
 
 ## ⚠️ Известные ограничения
-* **Steam Remote Play на Wayland** может мигать и вылетать — это ошибка самого Steam. Надёжнее запускать стрим из сессии Gamescope или через Sunshine + Moonlight.
-* **Wine-приложения** рисуют собственный диалог выбора файлов: к порталу Wine не подключается.
 
-Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+* **Steam Remote Play на Wayland** может мигать или вылетать — баг клиента Steam. Надёжнее стримить из сессии Gamescope или через Sunshine + Moonlight.
+* **Wine:** стандартные сборки Wine рисуют собственный файловый диалог. Системный диалог включается в «Настройки → Система → Игры → Системные диалоги в Wine» ([`docs/filechooser.md`](docs/filechooser.md)); Proton и раннеры Lutris/Heroic не затрагиваются.

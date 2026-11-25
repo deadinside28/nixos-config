@@ -1,29 +1,49 @@
 # Системные пакеты и политика nixpkgs.
 {pkgs, ...}: {
-  nixpkgs.config.allowUnfree = true;
+  nixpkgs.config = {
+    allowUnfree = true;
 
-  nixpkgs.config.permittedInsecurePackages = [
-    "electron-40.10.5"
-  ];
+    permittedInsecurePackages = [
+      "electron-40.10.5"
+    ];
 
+    # В nixpkgs-unstable (26.11) пакет gtk+-2.24.33 (gtk2), который тянет за собой
+    # FHS-окружение onlyoffice-desktopeditors, помечен через механизм problems:
+    # разрешаем его вычисление без остановки сборки.
+    problems.handlers = {
+      "gtk+".broken = "ignore";
+    };
+  };
+
+  # Календарь, файловый менеджер, архиватор, анализ диска, микшер и магазин —
+  # свои приложения оболочки («Календарь», «Файлы», «Архиватор», «Память»,
+  # «Настройки → Звук», «Магазин»), их GNOME-аналоги здесь не ставятся.
   environment.systemPackages = with pkgs; [
     # --- Базовые утилиты и разработка ---
     git
     gnome-text-editor
-    nemo
     qalculate-gtk # калькулятор с единицами, константами, комплексными числами
-    gnome-calendar
     psmisc # killall и компания
     fastfetch
-    dsearch # мгновенный поиск файлов для DMS
     seahorse # работа с ключами
     onlyoffice-desktopeditors
     nixd # языковой сервер для Nix
     alejandra # автоформатер
     distrobox
     xhost # проброс графики XWayland в контейнер
+    claude-code
+    codex
+    google-antigravity # Antigravity 2.0 (агентский менеджер и оркестратор)
+    google-antigravity-ide # Antigravity IDE
+    google-antigravity-cli # agy CLI (заменил устаревший gemini-cli)
+    ollama-rocm
+    opencode
 
-    # --- Файловый менеджер и превью ---
+    # --- Сеть и SSH в «Файлах» ---
+    openssh
+    sshpass
+
+    # --- Превью в «Файлах» ---
     ffmpegthumbnailer
     webp-pixbuf-loader
     poppler_gi
@@ -63,9 +83,12 @@
     mpv
     celluloid # GTK4-оболочка для mpv
     papers # просмотр PDF с аннотациями (GNOME 50)
-    baobab # что занимает место на диске
-    zed-editor # лёгкий редактор кода, DMS красит его через matugen
+    zed-editor # лёгкий редактор кода
     ffmpeg
+    # Явный Wayland: одинаковый запуск из терминала, меню и автозапуска.
+    (discord.override {
+      commandLineArgs = "--ozone-platform=wayland";
+    })
 
     # --- Кодеки GStreamer ---
     gst_all_1.gstreamer
@@ -76,7 +99,6 @@
     gst_all_1.gst-libav
 
     # --- Архиваторы ---
-    file-roller
     unzip
     p7zip
     unar

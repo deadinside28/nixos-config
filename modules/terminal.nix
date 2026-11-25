@@ -14,8 +14,11 @@
       confirm_os_window_close = 0;
     };
     extraConfig = ''
-      include ~/.config/kitty/dank-theme.conf
-      include ~/.config/kitty/dank-tabs.conf
+      # Цвета из обоев: файл пишет matugen оболочки. globinclude не
+      # ругается, пока файла ещё нет (до первой смены обоев).
+      globinclude pixel-theme.conf
+      # Моноширинный шрифт из «Настройки → Обои и стиль → Шрифт»
+      globinclude pixel-font.conf
       allow_remote_control yes
       listen_on unix:/tmp/kitty
     '';
