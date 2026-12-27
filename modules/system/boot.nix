@@ -36,9 +36,11 @@ in {
       "usbcore.autosuspend=-1"
     ];
 
-  # Чтение потребляемой мощности и управление Curve Optimizer
+  # Чтение потребляемой мощности и управление Curve Optimizer (AMD CPU)
   boot.extraModulePackages = lib.optionals (host.undervolt != null) [config.boot.kernelPackages.ryzen-smu];
-  boot.kernelModules = ["k10temp"] ++ lib.optionals (host.undervolt != null) ["ryzen_smu"];
+  boot.kernelModules =
+    lib.optionals (host.amdCpu or true) ["k10temp"]
+    ++ lib.optionals (host.undervolt != null) ["ryzen_smu"];
   boot.blacklistedKernelModules = [];
 
   # Андервольт CPU. Скрипт лежит в scripts/ и подтягивается декларативно.

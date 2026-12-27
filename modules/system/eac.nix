@@ -22,7 +22,8 @@ in {
     {
       assertion = lib.all kernel.config.isEnabled [
         "EFI_STUB" "MODULE_SIG" "KEXEC_CORE" "SECURITYFS" "SECURITY_LOCKDOWN_LSM"
-        "SECURITY_LANDLOCK" "SECURITY_YAMA" "INTEGRITY" "BPF_LSM" "AMD_IOMMU"
+        "SECURITY_LANDLOCK" "SECURITY_YAMA" "INTEGRITY" "BPF_LSM"
+        (if host.amdCpu or true then "AMD_IOMMU" else "INTEL_IOMMU")
         "TCG_TPM" "F2FS_FS" "SCHED_CLASS_EXT"
       ];
       message = "Missing required EAC, F2FS or sched_ext kernel options.";

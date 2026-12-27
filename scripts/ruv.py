@@ -88,7 +88,7 @@ def smu_command(op, arg1, arg2=0, arg3=0, arg4=0, arg5=0, arg6=0):
         value = read_file32(MP1_CMD)
 
     if value != 1:
-        print("SMU Command Result Failed: " + value)
+        print("SMU Command Result Failed: " + str(value))
         return False
 
     args = read_file192(SMU_ARGS)

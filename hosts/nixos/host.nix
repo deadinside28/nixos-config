@@ -36,6 +36,9 @@
     }
   ];
 
+  # Процессор AMD (k10temp, AMD_IOMMU в проверках EAC)
+  amdCpu = true;
+
   # Видеокарта AMD: ранняя загрузка amdgpu (без серого экрана при старте),
   # разблокированный разгон (ppfeaturemask) и служба LACT.
   amdGpu = true;

@@ -11,6 +11,10 @@ in {
   hardware.steam-hardware.enable = true; # Поддержка Steam Controller
   programs.gpu-screen-recorder.enable = true;
 
+  # Непривилегированный userfaultfd (нужен для UFFD_WP_ASYNC + PAGEMAP_SCAN
+  # в bine-ps4 и эмуляторах без root / CAP_SYS_PTRACE).
+  boot.kernel.sysctl."vm.unprivileged_userfaultfd" = 1;
+
   # Steam, Gamescope, GameMode и Sunshine включаются в system.json
   # («Настройки → Система → Игры»); здесь — как именно они настроены.
   programs.steam = {

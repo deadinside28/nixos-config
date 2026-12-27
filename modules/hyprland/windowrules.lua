@@ -197,8 +197,8 @@ hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Диспетч�
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Proton)$" }, size = { "1080", "760" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Обновление системы)$" }, size = { "760", "640" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Quick Share)$" }, size = { "460", "560" } })
-hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Свойства — .*)$" }, float = true, center = true, size = { "540", "680" } })
-hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Архив — .*)$" }, float = true, center = true, size = { "860", "640" } })
+hl.window_rule({ match = { class = "^(pixel-shell|pixel-files)$", title = "^(Свойства — .*)$" }, float = true, center = true, size = { "540", "680" } })
+hl.window_rule({ match = { class = "^(pixel-shell|pixel-files)$", title = "^(Архив — .*)$" }, float = true, center = true, size = { "860", "640" } })
 
 -- Autostart Apps to Monitor 2
 hl.window_rule({ match = { class = "^(discord)$" }, workspace = "6" })
