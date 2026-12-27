@@ -25,7 +25,8 @@ Rectangle {
 
     implicitWidth: 40
     implicitHeight: 40
-    radius: toggled && checkable ? Theme.radius.m : height / 2
+    // MD3 Expressive: морфинг формы при нажатии и переключении
+    radius: stateLayer.pressed ? Theme.radius.s : (toggled && checkable ? Theme.radius.m : height / 2)
     color: {
         switch (variant) {
         case "filled":
@@ -41,8 +42,9 @@ Rectangle {
 
     Behavior on radius {
         NumberAnimation {
-            duration: Theme.anim.normal
-            easing.type: Easing.OutBack
+            duration: Theme.anim.expressiveFastSpatialDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.anim.expressiveFastSpatial
         }
     }
     Behavior on color {
@@ -60,6 +62,7 @@ Rectangle {
     }
 
     StateLayer {
+        id: stateLayer
         color: root.iconColor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: event => event.button === Qt.RightButton ? root.rightClicked() : root.clicked()

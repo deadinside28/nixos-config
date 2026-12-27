@@ -41,10 +41,12 @@ hl.config({
             passes = ${d.blurPasses},
             size = ${d.blurSize},
             xray = ${lua(d.blurXray)},
-            new_optimizations = true,
+            new_optimizations = false,
             ignore_opacity = true,
             popups = false,
+            special = false,
         },
+        dim_special = 0.0,
         shadow = { enabled = ${lua(d.shadows)} },
         -- прозрачность окон — параметрами, а не правилом: правило при каждом
         -- изменении заново применялось ко всем окнам и двигало плавающие
@@ -91,15 +93,26 @@ ${anim("zoomFactor", `speed = ${sp(500)}, bezier = "m3Standard"`)}
 
     readonly property string tilingLua: {
         const d = Settings.data;
+        const hasFloating = d.windowMode === "floating" || Object.values(d.workspaceModes ?? {}).includes("floating");
         return `-- Сгенерировано оболочкой: Настройки → Окна и тайлинг. Не править руками.
 hl.config({
     general = {
         layout = ${lua(d.layout)},
-        resize_on_border = ${lua(d.resizeOnBorder)},
+        resize_on_border = ${lua(d.resizeOnBorder || hasFloating)},
+        extend_border_grab_area = 14,
+        hover_icon_on_border = true,
         allow_tearing = ${lua(d.allowTearing)},
-        snap = { enabled = ${lua(d.snapEnabled)} },
+        snap = {
+            enabled = ${lua(d.snapEnabled || hasFloating)},
+            window_gap = 10,
+            monitor_gap = 10,
+            border_overlap = false,
+        },
     },
-    input = { follow_mouse = ${d.followMouse} },
+    input = {
+        follow_mouse = ${hasFloating && d.followMouse === 1 ? 2 : d.followMouse},
+        float_switch_override_focus = 0,
+    },
     misc = { focus_on_activate = ${lua(d.focusOnActivate)} },
     scrolling = {
         column_width = ${Number(d.scrollColumnWidth).toFixed(2)},
@@ -305,7 +318,7 @@ ${lines.join("\n")}
     }
     Timer {
         id: reloadTimer
-        interval: 300
+        interval: 80
         onTriggered: Quickshell.execDetached(["hyprctl", "reload"])
     }
 
@@ -325,6 +338,16 @@ ${lines.join("\n")}
             modesFile.setText(root.modesLua);
             recordFile.setText(root.recordEnv);
         }
+    }
+
+    // Автоматическое переключение сохранённых профилей мониторов при hotplug
+    readonly property string monitorSetKey: Quickshell.screens.map(s => s.name).slice().sort().join("+")
+    onMonitorSetKeyChanged: {
+        if (!Settings.loaded || !monitorSetKey)
+            return;
+        const prof = (Settings.data.monitorProfiles ?? {})[monitorSetKey];
+        if (prof && JSON.stringify(Settings.data.monitors) !== JSON.stringify(prof))
+            Settings.data.monitors = JSON.parse(JSON.stringify(prof));
     }
 
     onLookLuaChanged: if (Settings.loaded)
@@ -367,7 +390,7 @@ ${lines.join("\n")}
     }
     Timer {
         id: modesTimer
-        interval: 400
+        interval: 60
         onTriggered: {
             modesFile.setText(root.modesLua);
             reloadTimer.restart();

@@ -58,10 +58,14 @@ Rectangle {
 
     StateLayer {
         onClicked: {
-            if (root.running)
+            if (root.running) {
+                Ui.claimPopup(null);
                 Ui.updateWindowOpen = true;
-            else
-                popup.visible = !popup.visible;
+            } else if (popup.visible) {
+                popup.close();
+            } else {
+                popup.open();
+            }
         }
     }
 
@@ -90,11 +94,15 @@ Rectangle {
         color: "transparent"
         visible: false
 
-        HyprlandFocusGrab {
-            windows: [popup]
-            active: popup.visible
-            onCleared: popup.visible = false
+        function open() {
+            Ui.claimPopup(popup);
+            visible = true;
         }
+        function close() {
+            visible = false;
+            Ui.releasePopup(popup);
+        }
+        Component.onDestruction: Ui.releasePopup(popup)
 
         Rectangle {
             anchors.fill: parent
@@ -132,7 +140,7 @@ Rectangle {
                         text: "Просмотрено"
                         onClicked: {
                             Updates.markSeen();
-                            popup.visible = false;
+                            popup.close();
                         }
                     }
                 }

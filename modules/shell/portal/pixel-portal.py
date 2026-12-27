@@ -41,6 +41,7 @@ GTK_NAME = "org.freedesktop.impl.portal.desktop.gtk"
 IFACE = "org.freedesktop.impl.portal.FileChooser"
 RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "pixel-portal")
 SHELL = os.environ.get("PIXEL_SHELL", "pixel-shell")
+HEALTH_INTERVAL = float(os.environ.get("PIXEL_PORTAL_HEALTH_SEC", "2.0"))
 
 
 # --- Чистые функции (проверяются modules/shell/portal/test_portal.py) -------
@@ -193,11 +194,23 @@ class FileChooser(ServiceInterface):
             if not await self.shell_call("filechooser", "request", json.dumps(req, ensure_ascii=False)):
                 return await self.via_gtk(member, signature, body)
             reply = None
+            loop = asyncio.get_running_loop()
+            next_check = loop.time() + HEALTH_INTERVAL
+            missed = 0
             while not closed.is_set():
                 if os.path.exists(reply_path):
                     with open(reply_path, encoding="utf-8") as f:
                         reply = json.load(f)
                     break
+                now = loop.time()
+                if HEALTH_INTERVAL > 0 and now >= next_check:
+                    next_check = now + HEALTH_INTERVAL
+                    if await self.shell_call("show"):
+                        missed = 0
+                    else:
+                        missed += 1
+                        if missed >= 2:
+                            break
                 await asyncio.sleep(0.1)
             response, results = make_results(req, reply, unwrap(options.get("filters")) if options else [])
             return [response, to_variants(results)]

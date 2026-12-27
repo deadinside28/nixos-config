@@ -1,4 +1,4 @@
-{username, ...}: {
+{username, pkgs, ...}: {
   imports = [
     ./modules/hyprland/default.nix
     ./modules/hyprland/host.nix
@@ -10,6 +10,7 @@
   ];
 
   home.username = username;
+  home.packages = [(pkgs.callPackage ./modules/keyring {})];
   home.homeDirectory = "/home/${username}";
   home.stateVersion = "26.11";
 

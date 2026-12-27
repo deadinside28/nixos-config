@@ -19,6 +19,7 @@
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/a86f23e6-5660-4fc2-bf4d-4f74b614de4c";
     fsType = "f2fs";
+    options = ["noatime"];
   };
 
   fileSystems."/boot" = {
@@ -27,9 +28,7 @@
     options = ["fmask=0077" "dmask=0077"];
   };
 
-  swapDevices = [
-    {device = "/dev/disk/by-uuid/83a658a8-3bee-4a61-951b-c99eece7a22d";}
-  ];
+  swapDevices = [ ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;

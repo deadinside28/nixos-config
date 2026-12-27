@@ -29,7 +29,11 @@ Rectangle {
     StateLayer {
         color: root.fg
         onClicked: Ui.toggle("quicksettings", root.screenName)
-        onWheel: event => Audio.setVolume(Audio.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05))
+        onWheel: event => {
+            const steps = event.angleDelta.y !== 0 ? event.angleDelta.y / 120 : 0;
+            if (steps !== 0)
+                Audio.stepVolume(steps * 0.03);
+        }
     }
 
     GridLayout {

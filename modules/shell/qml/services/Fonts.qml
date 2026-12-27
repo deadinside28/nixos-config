@@ -83,17 +83,21 @@ ${d.monoFont !== d.uiFont ? rule(d.monoFont, d.monoFontWeight) : ""}
     readonly property string gtkFont: `${Settings.data.uiFont} ${Settings.data.uiFontWeight === "Regular" ? "" : Settings.data.uiFontWeight + " "}${Settings.data.uiFontSize}`
     readonly property string gtkMono: `${Settings.data.monoFont} ${Settings.data.monoFontWeight === "Regular" ? "" : Settings.data.monoFontWeight + " "}${Settings.data.monoFontSize}`
 
-    onFontconfigChanged: if (Settings.loaded)
+    property bool ready: false
+    onFontconfigChanged: if (ready)
         apply.restart()
-    onGtkFontChanged: if (Settings.loaded)
+    onGtkFontChanged: if (ready)
         apply.restart()
-    onGtkMonoChanged: if (Settings.loaded)
+    onGtkMonoChanged: if (ready)
         apply.restart()
     Connections {
         target: Settings
         function onLoadedChanged() {
-            if (Settings.loaded)
+            if (!Settings.loaded)
+                return;
+            if (fcFile.text() !== root.fontconfig)
                 apply.restart();
+            root.ready = true;
         }
     }
 
@@ -102,6 +106,7 @@ ${d.monoFont !== d.uiFont ? rule(d.monoFont, d.monoFontWeight) : ""}
         path: Settings.configDir + "/fontconfig/conf.d/61-pixel-shell-fonts.conf"
         printErrors: false
         atomicWrites: true
+        blockLoading: true
     }
     FileView {
         id: kittyFile
@@ -132,11 +137,8 @@ ${d.monoFont !== d.uiFont ? rule(d.monoFont, d.monoFontWeight) : ""}
                         sed -i "/^\\[Settings\\]/a gtk-font-name=$1" "$f"
                     fi
                 done
-                fc-cache -f >/dev/null 2>&1 &
                 pkill -USR1 -x kitty || true
             `, "sh", root.gtkFont, root.gtkMono]);
         }
     }
-
-    Component.onCompleted: refresh()
 }

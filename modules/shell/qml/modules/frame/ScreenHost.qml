@@ -36,6 +36,8 @@ Scope {
     readonly property bool active: panels.length > 0
     // панель открыта на другом мониторе — клик здесь её закрывает
     readonly property bool catching: Ui.panel !== "" && Ui.activeScreen !== name
+    // открыто контекстное меню докбара/трея — клик мимо закрывает его на любом мониторе
+    readonly property bool catchingPopup: Ui.activePopup !== null
     readonly property var keyPanel: panels.find(p => p.open && p.grabKeyboard) ?? null
     readonly property var floating: Hosts.floatersOn(name)
     readonly property var inputFloater: floating.find(f => f.takesInput) ?? null
@@ -53,7 +55,7 @@ Scope {
         color: "transparent"
         // ввод — только когда есть что показать или что закрыть; при одних
         // уведомлениях — только в их области
-        mask: root.active || root.catching ? null : root.inputFloater ? floaterRegion : emptyRegion
+        mask: root.active || root.catching || root.catchingPopup ? null : root.inputFloater ? floaterRegion : emptyRegion
         Region {
             id: emptyRegion
         }
@@ -76,13 +78,23 @@ Scope {
                 root.keyPanel.dismissed()
         }
 
-        // клик на этом мониторе, когда панель открыта на другом
+        // клик мимо панели или контекстного меню докбара/трея на любом мониторе
         MouseArea {
             anchors.fill: parent
-            visible: root.catching && !root.active
+            visible: (root.catching || root.catchingPopup) && !root.active
             acceptedButtons: Qt.AllButtons
-            onPressed: Ui.close()
-            onWheel: Ui.close()
+            onPressed: {
+                if (root.catchingPopup)
+                    Ui.claimPopup(null);
+                if (root.catching)
+                    Ui.close();
+            }
+            onWheel: {
+                if (root.catchingPopup)
+                    Ui.claimPopup(null);
+                if (root.catching)
+                    Ui.close();
+            }
         }
 
         // сюда встают панели (Overlay) и всплывающие уведомления / OSD
@@ -108,14 +120,11 @@ Scope {
 
         // Единая деталь: рамка экрана + вся подложка панели задач (от 0 до
         // win.height без пустых ячеек 8px сверху/снизу) со скруглёнными углами.
-        // Кешируем геометрию CurveRenderer в текстуру (layer.enabled), чтобы
-        // видеокарта не пересчитывала триангуляцию кривых на каждом кадре анимации.
+        // Без layer.enabled, чтобы не держать полноэкранный FBO на каждом мониторе в VRAM.
         Shape {
             visible: root.hasFrame
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
-            layer.enabled: root.hasFrame
-            layer.smooth: true
             ShapePath {
                 fillColor: root.color
                 strokeWidth: -1

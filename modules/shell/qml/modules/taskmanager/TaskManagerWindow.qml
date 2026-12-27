@@ -365,9 +365,16 @@ Scope {
                 return [];
             }
 
+            WindowBar {
+                id: winBar
+                window: win
+                icon: "monitoring"
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 12
+                anchors.topMargin: winBar.height + 12
                 spacing: 12
 
                 // ===========================================================
@@ -576,6 +583,7 @@ Scope {
                         // Верхняя панель поиска и фильтрации
                         RowLayout {
                             Layout.fillWidth: true
+                            Layout.rightMargin: winBar.shown ? winBar.pillWidth + 8 : 0
                             spacing: 12
 
                             TextField {

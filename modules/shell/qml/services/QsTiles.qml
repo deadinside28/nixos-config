@@ -4,10 +4,53 @@ pragma Singleton
 // порядке — Settings.data.qsTiles («Настройки → Быстрые настройки»).
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.common
 
 Singleton {
     id: root
+
+    // Режимы планировщика sched-ext (scx-loader D-Bus: 0=Auto, 1=Gaming, 2=PowerSave, 3=LowLatency)
+    readonly property var scxModes: [
+        { id: 0, label: "Авто", icon: "memory" },
+        { id: 1, label: "Игры", icon: "sports_esports" },
+        { id: 3, label: "Мин. задержка", icon: "bolt" },
+        { id: 2, label: "Экономия", icon: "eco" }
+    ]
+    property int scxModeIdx: 0
+    Process {
+        id: scxQuery
+        running: Nix.scx
+        command: [
+            "gdbus", "call", "--system",
+            "--dest", "org.scx.Loader",
+            "--object-path", "/org/scx/Loader",
+            "--method", "org.freedesktop.DBus.Properties.Get",
+            "org.scx.Loader", "SchedulerMode"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = text.match(/uint32\s+(\d+)/);
+                if (!m)
+                    return;
+                const modeId = parseInt(m[1]);
+                const idx = root.scxModes.findIndex(x => x.id === modeId);
+                if (idx >= 0)
+                    root.scxModeIdx = idx;
+            }
+        }
+    }
+    function cycleScxMode() {
+        scxModeIdx = (scxModeIdx + 1) % scxModes.length;
+        const m = scxModes[scxModeIdx];
+        Quickshell.execDetached([
+            "gdbus", "call", "--system",
+            "--dest", "org.scx.Loader",
+            "--object-path", "/org/scx/Loader",
+            "--method", "org.scx.Loader.SwitchScheduler",
+            "scx_bpfland", String(m.id)
+        ]);
+    }
 
     readonly property var all: [
         {
@@ -41,10 +84,19 @@ Singleton {
         {
             id: "dnd",
             label: "Не беспокоить",
-            icon: () => Settings.data.dnd ? "do_not_disturb_on" : "do_not_disturb_off",
-            sub: () => Settings.data.dnd ? "Включено" : "Выключено",
-            active: () => Settings.data.dnd,
+            icon: () => Notifs.effectiveDnd ? "do_not_disturb_on" : "do_not_disturb_off",
+            sub: () => Settings.data.dnd ? "Включено" : (Notifs.fullscreenActive && Settings.data.dndFullscreen) ? "Авто (игра)" : "Выключено",
+            active: () => Notifs.effectiveDnd,
             toggle: () => Settings.data.dnd = !Settings.data.dnd
+        },
+        {
+            id: "scx",
+            label: "Планировщик",
+            available: () => Nix.scx,
+            icon: () => root.scxModes[root.scxModeIdx].icon,
+            sub: () => root.scxModes[root.scxModeIdx].label,
+            active: () => root.scxModeIdx !== 0,
+            toggle: () => root.cycleScxMode()
         },
         {
             id: "night",

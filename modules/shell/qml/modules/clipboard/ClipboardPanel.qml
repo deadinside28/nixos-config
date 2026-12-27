@@ -1,7 +1,8 @@
-// История буфера обмена (Super+V): поиск, клик — скопировать, ПКМ — удалить.
+// История буфера обмена (Super+V): поиск, превью изображений, клик — скопировать, ПКМ — удалить.
 // Плавно выезжает из панели задач / рамки экрана (attachEdge).
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs.common
 import qs.widgets
 import qs.services
@@ -16,7 +17,12 @@ Overlay {
 
     property string query: ""
     property int current: 0
-    readonly property var items: Clip.entries.filter(e => e.text.toLowerCase().includes(query.toLowerCase()))
+    readonly property var items: Clip.entries.filter(e => {
+        const q = query.trim().toLowerCase();
+        if (!q)
+            return true;
+        return e.displayText.toLowerCase().includes(q) || e.text.toLowerCase().includes(q);
+    })
 
     onOpenChanged: if (open) {
         Clip.refresh();
@@ -27,7 +33,7 @@ Overlay {
     }
 
     function pick(i) {
-        if (i < items.length) {
+        if (i >= 0 && i < items.length) {
             Clip.copy(items[i]);
             Ui.close();
         }
@@ -37,7 +43,7 @@ Overlay {
 
     Card {
         width: 560
-        height: Math.min(620, root.height - root.insetTop - root.insetBottom - root.edgeClearance * 2)
+        height: Math.min(680, root.height - root.insetTop - root.insetBottom - root.edgeClearance * 2)
         attachEdge: Bar.edge
         shadow: false
         x: Bar.edge === "left"
@@ -96,7 +102,7 @@ Overlay {
                 Layout.fillHeight: true
                 clip: true
                 bottomMargin: 16
-                spacing: 2
+                spacing: 6
                 model: root.items
                 currentIndex: root.current
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
@@ -106,24 +112,35 @@ Overlay {
                     id: entry
                     required property var modelData
                     required property int index
-                    width: list.width
-                    height: 56
-                    radius: Theme.radius.l
-                    color: index === root.current ? Theme.secondaryContainer : "transparent"
+                    readonly property bool isImg: modelData.image
+                    readonly property string thumbPath: isImg ? (Clip.thumbs[modelData.id] ?? "") : ""
+                    readonly property bool selected: index === root.current
 
+                    width: list.width
+                    height: isImg ? 148 : 52
+                    radius: Theme.radius.l
+                    color: selected
+                        ? (isImg ? Theme.alpha(Theme.primary, 0.18) : Theme.secondaryContainer)
+                        : (isImg ? Theme.panelCard : "transparent")
+                    border.width: isImg && selected ? 2 : 0
+                    border.color: Theme.primary
+
+                    // Текстовая (или не-картиночная) запись
                     RowLayout {
+                        visible: !entry.isImg
                         anchors.fill: parent
                         anchors.leftMargin: 16
                         anchors.rightMargin: 8
                         spacing: 12
                         MIcon {
-                            icon: entry.modelData.image ? "image" : "notes"
-                            color: Theme.fgSurfaceVariant
+                            icon: entry.modelData.binary ? "attach_file" : "notes"
+                            color: entry.selected ? Theme.fgSecondaryContainer : Theme.fgSurfaceVariant
                         }
                         MText {
                             Layout.fillWidth: true
-                            text: entry.modelData.text.replace(/\s+/g, " ")
-                            color: entry.index === root.current ? Theme.fgSecondaryContainer : Theme.fgSurface
+                            text: entry.modelData.displayText
+                            color: entry.selected ? Theme.fgSecondaryContainer : Theme.fgSurface
+                            elide: Text.ElideRight
                         }
                         IconButton {
                             icon: "close"
@@ -131,11 +148,111 @@ Overlay {
                             onClicked: Clip.remove(entry.modelData)
                         }
                     }
+
+                    // Превью изображения
+                    Item {
+                        visible: entry.isImg
+                        anchors.fill: parent
+                        anchors.margins: 4
+
+                        ClippingRectangle {
+                            anchors.fill: parent
+                            radius: Theme.radius.l - 2
+                            color: Theme.surfaceContainerHighest
+
+                            Image {
+                                id: preview
+                                anchors.fill: parent
+                                source: entry.thumbPath !== "" ? "file://" + entry.thumbPath : ""
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize.width: 520
+                                asynchronous: true
+                                cache: false
+                            }
+
+                            // Заглушка на время декодирования
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                visible: preview.status !== Image.Ready
+                                spacing: 4
+                                MIcon {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    icon: "image"
+                                    size: 28
+                                    color: Theme.fgSurfaceVariant
+                                }
+                                MText {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: entry.modelData.meta
+                                    size: Theme.type.bodyS
+                                    color: Theme.fgSurfaceVariant
+                                }
+                            }
+
+                            // Таблетка с форматом, разрешением и размером
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.bottom: parent.bottom
+                                anchors.margins: 8
+                                implicitHeight: 24
+                                implicitWidth: metaRow.implicitWidth + 16
+                                radius: 12
+                                color: Theme.alpha(Theme.scrim, 0.65)
+                                RowLayout {
+                                    id: metaRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    MIcon {
+                                        icon: "image"
+                                        size: 13
+                                        color: "white"
+                                    }
+                                    MText {
+                                        text: entry.modelData.meta
+                                        size: Theme.type.labelS
+                                        weight: Theme.strongWeight
+                                        color: "white"
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Кнопка удаления поверх превью (выше общего StateLayer)
                     StateLayer {
-                        anchors.rightMargin: 48
-                        onClicked: root.pick(entry.index)
+                        anchors.rightMargin: entry.isImg ? 0 : 48
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: event => {
+                            if (event.button === Qt.RightButton) {
+                                Clip.remove(entry.modelData);
+                                return;
+                            }
+                            root.pick(entry.index);
+                        }
                         onContainsMouseChanged: if (containsMouse)
                             root.current = entry.index
+                    }
+
+                    Rectangle {
+                        visible: entry.isImg
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 12
+                        width: 30
+                        height: 30
+                        radius: 15
+                        color: Theme.alpha(Theme.scrim, 0.62)
+                        z: 2
+                        MIcon {
+                            anchors.centerIn: parent
+                            icon: "close"
+                            size: 16
+                            color: "white"
+                        }
+                        StateLayer {
+                            color: "white"
+                            onClicked: Clip.remove(entry.modelData)
+                        }
                     }
                 }
             }

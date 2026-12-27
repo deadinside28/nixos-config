@@ -10,13 +10,15 @@ Item {
     property real value: 0
     property real stepSize: 0
     property bool disabled: false
+    property bool muted: false
     property string icon: ""
     readonly property bool pressed: mouse.pressed
     signal moved(real value)
 
     readonly property real ratio: to === from ? 0 : Math.max(0, Math.min(1, (value - from) / (to - from)))
-    readonly property real trackHeight: 16
-    readonly property real handleGap: 6
+    property real trackHeight: 16
+    property real handleGap: 6
+    readonly property color accentColor: muted ? Theme.outline : Theme.primary
 
     implicitWidth: 200
     implicitHeight: 44
@@ -33,7 +35,7 @@ Item {
         radius: height / 2
         topRightRadius: 2
         bottomRightRadius: 2
-        color: Theme.primary
+        color: root.accentColor
         visible: width > 0
 
         MIcon {
@@ -65,7 +67,7 @@ Item {
             width: 4
             height: 4
             radius: 2
-            color: Theme.primary
+            color: root.accentColor
         }
     }
 
@@ -74,9 +76,9 @@ Item {
         x: root.handleX
         anchors.verticalCenter: parent.verticalCenter
         width: mouse.pressed ? 2 : 4
-        height: 44
+        height: Math.min(44, root.height > 0 ? root.height : 44)
         radius: 2
-        color: Theme.primary
+        color: root.accentColor
         Behavior on width {
             NumberAnimation {
                 duration: Theme.anim.fast

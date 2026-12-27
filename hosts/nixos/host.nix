@@ -16,21 +16,21 @@
   # и расположение меняют в «Настройки → Экран», и они перекрывают эти.
   monitors = [
     {
-      name = "HDMI-A-1"; # LG Ultrawide
+      name = "DP-3"; # LG Ultrawide
       workspaces = [1 2 3 4 5];
       mode = {
-        mode = "2560x1080@100";
+        mode = "2560x1080@99.94";
         position = "0x0";
         scale = 1;
       };
     }
     {
-      name = "HDMI-A-2"; # Acer
+      name = "HDMI-A-1"; # Acer
       workspaces = [6 7 8 9];
       # «preferred» у многих мониторов — 60 Гц, поэтому частота явно
       mode = {
         mode = "1920x1080@100";
-        position = "auto-right";
+        position = "320x1080";
         scale = 1;
       };
     }
@@ -40,12 +40,8 @@
   # разблокированный разгон (ppfeaturemask) и служба LACT.
   amdGpu = true;
 
-  # Андервольт Ryzen через ryzen_smu (scripts/ruv.py): число ядер и
-  # смещение Curve Optimizer. null — андервольта нет.
-  # Смещение подбирается под конкретный процессор: чужие −25 могут
-  # дать нестабильность. Проверять стресс-тестом (например, OCCT/y-cruncher).
-  undervolt = {
-    cores = 8;
-    offset = -25;
-  };
+  # Основной профиль RTX 4060, в меню загрузки доступен AMD.
+  nvidiaDefault = true;
+  # EAC не принимает локальный ryzen_smu (раньше 8 ядер, CO −25).
+  undervolt = null;
 }

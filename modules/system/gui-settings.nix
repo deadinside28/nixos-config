@@ -113,6 +113,10 @@ in {
     virtualisation.docker.enable = s.services.docker;
     services.sunshine.enable = s.services.sunshine;
     services.scx-loader.enable = s.services.scx;
+    services.scx-loader.config = {
+      default_sched = "scx_bpfland";
+      default_mode = "Auto";
+    };
     boot.plymouth.enable = s.services.plymouth;
     zramSwap.enable = s.services.zram;
     # Quick Share — modules/system/quickshare.nix

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.common
 import qs.widgets
 import qs.services
@@ -34,12 +35,18 @@ Item {
             id: state
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onClicked: event => {
-                if (event.button === Qt.RightButton)
-                    menu.show();
-                else if (event.button === Qt.MiddleButton)
+                if (event.button === Qt.RightButton) {
+                    if (menu.visible)
+                        menu.close();
+                    else
+                        menu.show();
+                } else if (event.button === Qt.MiddleButton) {
+                    Ui.claimPopup(null);
                     root.launch();
-                else
+                } else {
+                    Ui.claimPopup(null);
                     root.activate();
+                }
             }
         }
     }
@@ -111,6 +118,17 @@ Item {
         // Несколько окон — по кругу, начиная со следующего за активным.
         const i = windows.findIndex(w => w.activated);
         const next = windows[(i + 1) % windows.length];
+        // Если окно было свёрнуто в special:minimized — возвращаем его на
+        // активный рабочий стол этого монитора вместо открытия special-слоя.
+        const hyprWin = Hyprland.toplevels.values.find(h => h.wayland === next);
+        const wsName = hyprWin?.workspace?.name ?? hyprWin?.lastIpcObject?.workspace?.name ?? "";
+        if (wsName === "special:minimized" && hyprWin?.address) {
+            const targetWs = Hypr.activeWorkspaceFor(root.bar.modelData.name)?.id ?? 1;
+            const addr = String(hyprWin.address).startsWith("0x") ? hyprWin.address : ("0x" + hyprWin.address);
+            Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${targetWs}", window = "address:${addr}" })`);
+            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${addr}" })`);
+            return;
+        }
         next.activate();
     }
 }

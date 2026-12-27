@@ -11,6 +11,7 @@ Singleton {
     id: root
 
     property string layoutName: ""
+    property bool capsLock: false
     readonly property string code: short(layoutName)
 
     // «Russian» → RU, «English (US)» → EN и т.д.
@@ -55,7 +56,13 @@ Singleton {
         }
     }
 
+    function refresh() {
+        devProc.running = false;
+        devProc.running = true;
+    }
+
     Process {
+        id: devProc
         running: true
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
@@ -63,8 +70,10 @@ Singleton {
                 try {
                     const kbs = JSON.parse(text).keyboards ?? [];
                     const kb = kbs.find(k => k.main) ?? kbs[0];
-                    if (kb)
+                    if (kb) {
                         root.layoutName = kb.active_keymap;
+                        root.capsLock = !!kb.capsLock;
+                    }
                 } catch (e) {}
             }
         }

@@ -394,9 +394,16 @@ FloatingWindow {
         }
     }
     Shortcut {
+        sequence: "Space"
+        enabled: (win.selCount === 1 || quickLook.visible) && !searchField.input.activeFocus && !dialog.visible
+        onActivated: quickLook.toggle()
+    }
+    Shortcut {
         sequence: "Escape"
         onActivated: {
-            if (menu.visible)
+            if (quickLook.visible)
+                quickLook.visible = false;
+            else if (menu.visible)
                 menu.visible = false;
             else if (dialog.visible)
                 dialog.visible = false;
@@ -421,9 +428,16 @@ FloatingWindow {
     }
 
     // ===========================================================================
+    WindowBar {
+        id: winBar
+        window: win
+        icon: "folder"
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: 12
+        anchors.topMargin: winBar.height + 12
         spacing: 12
 
         // --- Боковая панель ----------------------------------------------------
@@ -626,6 +640,7 @@ FloatingWindow {
                 // Шапка: путь и инструменты — или панель выделения
                 Item {
                     Layout.fillWidth: true
+                    Layout.rightMargin: winBar.shown ? winBar.pillWidth + 8 : 0
                     implicitHeight: 52
 
                     RowLayout {
@@ -1092,6 +1107,30 @@ FloatingWindow {
                         border.color: Theme.primary
                     }
 
+                    // Перехват нажатия и протягивания рамки выделения на пустом месте
+                    // (снаружи ListView: внутри ListView дети уходят в contentItem с height=0)
+                    MouseArea {
+                        anchors.fill: parent
+                        z: -1
+                        preventStealing: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onPressed: event => {
+                            if (event.button === Qt.RightButton) {
+                                win.selected = {};
+                                menu.openAt(null, contentArea, event.x, event.y);
+                            } else {
+                                lasso.beginFrom(contentArea, event.x, event.y, event.modifiers, false);
+                            }
+                        }
+                        onPositionChanged: event => {
+                            if (pressed && (event.buttons & Qt.LeftButton))
+                                lasso.moveFrom(contentArea, event.x, event.y);
+                        }
+                        onReleased: lasso.end()
+                        onCanceled: lasso.end()
+                        onWheel: event => event.accepted = false
+                    }
+
                     // Сетка: группа папок и группа файлов. Это ListView из рядов
                     // (подпись, ряд папок, ряд файлов): создаются только видимые
                     // ряды — и для папок тоже, а не все сразу.
@@ -1106,29 +1145,6 @@ FloatingWindow {
                         readonly property int fileCols: Math.max(1, Math.floor(width / 176))
                         readonly property real dirWidth: (width - (dirCols - 1) * 8) / dirCols
                         readonly property real fileCell: Math.floor(width / fileCols)
-
-                        // Перехват нажатия и протягивания рамки выделения на пустом месте сетки
-                        MouseArea {
-                            anchors.fill: parent
-                            z: -1
-                            preventStealing: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onPressed: event => {
-                                if (event.button === Qt.RightButton) {
-                                    win.selected = {};
-                                    menu.openAt(null, contentArea, event.x, event.y);
-                                } else {
-                                    lasso.beginFrom(grid, event.x, event.y, event.modifiers, false);
-                                }
-                            }
-                            onPositionChanged: event => {
-                                if (pressed && (event.buttons & Qt.LeftButton))
-                                    lasso.moveFrom(grid, event.x, event.y);
-                            }
-                            onReleased: lasso.end()
-                            onCanceled: lasso.end()
-                            onWheel: event => event.accepted = false
-                        }
 
                         // { label } | { dirs: true|false, start, items }
                         readonly property var rows: {
@@ -1224,29 +1240,6 @@ FloatingWindow {
                         boundsBehavior: Flickable.StopAtBounds
                         model: win.view === "list" ? win.allShown : []
                         spacing: 2
-
-                        // Перехват нажатия и протягивания рамки выделения на пустом месте списка
-                        MouseArea {
-                            anchors.fill: parent
-                            z: -1
-                            preventStealing: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onPressed: event => {
-                                if (event.button === Qt.RightButton) {
-                                    win.selected = {};
-                                    menu.openAt(null, contentArea, event.x, event.y);
-                                } else {
-                                    lasso.beginFrom(list, event.x, event.y, event.modifiers, false);
-                                }
-                            }
-                            onPositionChanged: event => {
-                                if (pressed && (event.buttons & Qt.LeftButton))
-                                    lasso.moveFrom(list, event.x, event.y);
-                            }
-                            onReleased: lasso.end()
-                            onCanceled: lasso.end()
-                            onWheel: event => event.accepted = false
-                        }
 
                         header: RowLayout {
                             width: list.width
@@ -1783,6 +1776,168 @@ FloatingWindow {
                 fill: 1
                 size: 18
                 color: "white"
+            }
+        }
+    }
+
+    // ===========================================================================
+    // Quick Look (предпросмотр по Space, как в macOS)
+
+    Item {
+        id: quickLook
+        anchors.fill: parent
+        visible: false
+        z: 55
+        property var item: null
+        property string kind: ""
+        property string textContent: ""
+        property bool isText: false
+
+        function toggle() {
+            if (visible) {
+                visible = false;
+                return;
+            }
+            const p = win.selectedPaths[0];
+            const found = win.allShown.find(i => i.path === p);
+            if (!found || found.isDir)
+                return;
+            item = found;
+            kind = Files.kindOf(found.name, false);
+            textContent = "";
+            const ext = (found.name.split(".").pop() || "").toLowerCase();
+            isText = ["txt", "md", "nix", "lua", "qml", "js", "ts", "py", "sh", "json", "jsonc", "yaml", "yml", "toml", "ini", "conf", "cfg", "css", "html", "xml", "log", "rs", "c", "cpp", "h"].includes(ext);
+            visible = true;
+            if (isText) {
+                qlProc.running = false;
+                qlProc.command = ["head", "-c", "65536", found.path];
+                qlProc.running = true;
+            }
+        }
+
+        Process {
+            id: qlProc
+            stdout: StdioCollector {
+                onStreamFinished: quickLook.textContent = text
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.alpha(Theme.scrim, 0.55)
+            MouseArea {
+                anchors.fill: parent
+                onClicked: quickLook.visible = false
+            }
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(820, parent.width - 80)
+            height: Math.min(620, parent.height - 80)
+            radius: Theme.radius.xl
+            color: Theme.surfaceContainerHigh
+            border.width: 1
+            border.color: Theme.alpha(Theme.outlineVariant, 0.5)
+
+            MouseArea {
+                anchors.fill: parent
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 14
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        MText {
+                            Layout.fillWidth: true
+                            text: quickLook.item?.name ?? ""
+                            size: Theme.type.titleM
+                            weight: Theme.strongWeight
+                            elide: Text.ElideMiddle
+                        }
+                        MText {
+                            Layout.fillWidth: true
+                            text: quickLook.item ? (Files.humanSize(quickLook.item.size) + " · " + Files.kindLabel(quickLook.kind) + " · " + Files.humanDate(quickLook.item.modified)) : ""
+                            size: Theme.type.bodyS
+                            color: Theme.fgSurfaceVariant
+                        }
+                    }
+                    Button {
+                        variant: "tonal"
+                        icon: "open_in_new"
+                        text: "Открыть"
+                        onClicked: {
+                            const it = quickLook.item;
+                            quickLook.visible = false;
+                            if (it)
+                                win.activate(it);
+                        }
+                    }
+                    IconButton {
+                        icon: "close"
+                        onClicked: quickLook.visible = false
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: Theme.radius.l
+                    color: Theme.surface
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        visible: quickLook.kind === "image"
+                        source: quickLook.visible && quickLook.kind === "image" && quickLook.item ? "file://" + encodeURI(quickLook.item.path) : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+
+                    Flickable {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        visible: quickLook.isText
+                        contentWidth: width
+                        contentHeight: qlText.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        MText {
+                            id: qlText
+                            width: parent.width
+                            font.family: Theme.monoFont
+                            size: Theme.type.bodyS
+                            wrapMode: Text.WrapAnywhere
+                            text: quickLook.textContent
+                        }
+                    }
+
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        visible: quickLook.kind !== "image" && !quickLook.isText
+                        spacing: 12
+                        FileIcon {
+                            Layout.alignment: Qt.AlignHCenter
+                            size: 96
+                            name: quickLook.item?.name ?? ""
+                            path: quickLook.item?.path ?? ""
+                            isDir: false
+                        }
+                        MText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Нажми «Открыть» для просмотра файла"
+                            color: Theme.fgSurfaceVariant
+                        }
+                    }
+                }
             }
         }
     }

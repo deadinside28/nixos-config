@@ -52,9 +52,13 @@ SettingsPage {
         command: {
             const d = Settings.data;
             const img = Wallpapers.image;
-            const src = d.colorSource === "wallpaper" && img ? `image "${img}" --source-color-index 0` : `color hex "${d.presetColor}"`;
-            const types = Theming.schemes.map(s => s.value).join(" ");
-            return ["sh", "-c", `for t in ${types}; do printf '%s ' "$t"; ${Nix.matugen} ${src} -t "$t" -m ${Theming.mode} --dry-run -j hex 2>/dev/null | tr -d '\\n'; echo; done`];
+            const useImage = d.colorSource === "wallpaper" && img !== "";
+            const types = Theming.schemes.map(s => s.value);
+            return [
+                "sh", "-c",
+                'mat="$1"; kind="$2"; val="$3"; mode="$4"; shift 4; for t in "$@"; do printf "%s " "$t"; if [ "$kind" = image ]; then "$mat" image "$val" --source-color-index 0 -t "$t" -m "$mode" --dry-run -j hex 2>/dev/null; else "$mat" color hex "$val" -t "$t" -m "$mode" --dry-run -j hex 2>/dev/null; fi | tr -d "\\n"; echo; done',
+                "sh", Nix.matugen, useImage ? "image" : "color", useImage ? img : d.presetColor, Theming.mode, ...types
+            ];
         }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1036,7 +1040,7 @@ SettingsPage {
         SwitchItem {
             icon: "format_paint"
             title: "Красить приложения"
-            subtitle: "GTK и libadwaita, Nemo, kitty и рамки окон получают цвета обоев"
+            subtitle: "GTK и libadwaita, kitty и рамки окон получают цвета обоев"
             checked: Settings.data.themeApps
             onToggled: v => Settings.data.themeApps = v
         }

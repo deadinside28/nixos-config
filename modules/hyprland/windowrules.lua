@@ -101,13 +101,10 @@ hl.window_rule({
     center = true 
 })
 
--- Opacity Overrides
-local terminals = "^(kitty|ghostty|[Kk]onsole|Alacritty|gnome-terminal|xfce[0-9]?-terminal)$"
-
 -- Float Utility Windows
 local floatApps = {
     { class = "^(kvantummanager|qt[56]ct|nwg-look)$" },
-    { class = "^(org.pulseaudio.pavucontrol|blueman-manager|nm-applet|nm-connection-editor)$" },
+    { class = "^(org\\.pulseaudio\\.pavucontrol|blueman-manager|nm-applet|nm-connection-editor)$" },
     { title = "^(Winetricks.*|Protontricks.*)$" },
 }
 for _, m in ipairs(floatApps) do hl.window_rule({ match = m, float = true }) end
@@ -124,12 +121,36 @@ local modalMatches = {
 }
 for _, m in ipairs(modalMatches) do hl.window_rule({ match = m, float = true }) end
 
--- Ignore maximize requests from all apps. You'll probably like this.
+-- Kitty не должен открываться в монопольном maximize-режиме поверх ленты
 hl.window_rule({
-    name  = "suppress-maximize-events",
-    match = { class = ".*" },
+    match = { class = "^(kitty)$" },
     suppress_event = "maximize",
 })
+
+-- Нативная обработка кнопки «Свернуть» (−) в заголовках любых приложений (Antigravity,
+-- Chrome, Telegram, Discord и т.д.): Hyprland 0.57 шлёт событие window.minimize,
+-- а мы отправляем окно в special:minimized без переключения туда (обратно — клик в докбаре).
+hl.on("window.minimize", function(w, minimized)
+    local sel = nil
+    if w ~= nil then
+        local ok, addr = pcall(function() return w.address end)
+        if ok and addr and tostring(addr) ~= "" then
+            addr = tostring(addr)
+            sel = addr:find("^0x") and ("address:" .. addr) or ("address:0x" .. addr)
+        end
+    end
+    if minimized == false then
+        local ok, ws = pcall(hl.get_active_workspace)
+        local wsId = (ok and ws ~= nil and ws.id) or 1
+        local args = { workspace = wsId }
+        if sel then args.window = sel end
+        hl.dispatch(hl.dsp.window.move(args))
+    else
+        local args = { workspace = "special:minimized", follow = false }
+        if sel then args.window = sel end
+        hl.dispatch(hl.dsp.window.move(args))
+    end
+end)
 
 -- Fix some dragging issues with XWayland
 hl.window_rule({
@@ -164,13 +185,16 @@ hl.window_rule({
 hl.window_rule({
     match = { class = "^winboat-.*$", title = "^RemoteApp Marker Window$" },
     opacity = "0.0 override 0.0 override 0.0 override",
+    no_blur = true,
+    no_shadow = true,
 })
 
 -- «Настройки», «Диспетчер задач» и служебные окна оболочки (включая Архиватор) — плавающие по центру.
 -- «Файлы» встают в раскладку, как обычное приложение.
-hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Настройки|Диспетчер задач|Обновление системы|Quick Share)$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Настройки|Диспетчер задач|Обновление системы|Quick Share|Proton)$" }, float = true, center = true })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Настройки)$" }, size = { "1180", "800" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Диспетчер задач)$" }, size = { "1240", "800" } })
+hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Proton)$" }, size = { "1080", "760" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Обновление системы)$" }, size = { "760", "640" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Quick Share)$" }, size = { "460", "560" } })
 hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Свойства — .*)$" }, float = true, center = true, size = { "540", "680" } })
@@ -179,32 +203,24 @@ hl.window_rule({ match = { class = "^(pixel-shell)$", title = "^(Архив — 
 -- Autostart Apps to Monitor 2
 hl.window_rule({ match = { class = "^(discord)$" }, workspace = "6" })
 hl.window_rule({ match = { class = "^(org\\.telegram\\.desktop)$" }, workspace = "7" })
-hl.window_rule({ match = { class = "^(com.pocoguy.Muse|youtube-music-desktop-app)$"  }, workspace = "8" })
+hl.window_rule({ match = { class = "^(com\\.pocoguy\\.Muse|youtube-music-desktop-app)$" }, workspace = "8" })
 hl.window_rule({ match = { class = "^(steam)$" }, workspace = "9" })
 
 -- Мониторинг (btop) — выезжающий воркспейс special:monitor.
---   - при первом открытии (и после выхода из btop клавишей q) btop
---     запускается сам;
---   - раскладка dwindle: единственное окно занимает весь экран, как
---     обычное развёрнутое окно, и подстраивается под размер монитора;
---   - шрифт 12: btop помещается целиком и на 1080p.
 hl.workspace_rule({
-    workspace        = "special:monitor",
-    layout           = "dwindle",
-    on_created_empty = "kitty --class btop-monitor -o font_size=12 btop",
+    workspace = "special:monitor",
+    layout    = "dwindle",
 })
--- Окно прозрачнее обычных (0.8 против 0.93), чтобы за ним было видно
--- размытый рабочий стол.
 hl.window_rule({
-    match   = { class = "^(btop-monitor)$" },
-    opacity = "0.8 override 0.8 override 1.0 override",
+    match     = { class = "^(btop-monitor)$" },
+    workspace = "special:monitor",
+    opacity   = "0.85 override 0.85 override 1.0 override",
 })
--- Своё размытие для выезжающих воркспейсов: пока такой воркспейс открыт,
--- весь экран под ним размывается и затемняется, а окно btop размывает
--- уже размытое — выходит заметно сильнее, чем у обычных окон.
+-- Не размываем весь экран при открытом special-воркспейсе, иначе пустой
+-- special:monitor или special:minimized превращает весь рабочий стол в мыло.
 hl.config({
     decoration = {
-        dim_special = 0.35,
-        blur = { special = true },
+        dim_special = 0.0,
+        blur = { special = false },
     },
 })

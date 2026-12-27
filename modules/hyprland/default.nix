@@ -19,7 +19,6 @@
     "hypr/xdph.conf".text = ''
       screencopy {
           allow_token_by_default = true
-          force_shm = true
           max_fps = 60
       }
     '';
@@ -53,10 +52,9 @@
   xdg.dataFile."flatpak/overrides/global".text = ''
     [Context]
     devices=dri;
-    filesystems=/run/current-system/sw/share/themes:ro;/run/current-system/sw/share/icons:ro;/run/current-system/sw/share/X11/fonts:ro;~/.icons:ro;~/.themes:ro;xdg-data/icons:ro;xdg-data/themes:ro;xdg-data/fonts:ro;xdg-config/gtk-4.0:ro;xdg-config/gtk-3.0:ro;xdg-config/fontconfig:ro;xdg-config/qt5ct:ro;xdg-config/qt6ct:ro;xdg-config/Kvantum:ro;xdg-config/MangoHud:ro;/nix/store:ro;~/.var/app/com.valvesoftware.Steam/.local/share/Steam/userdata:ro;xdg-desktop;xdg-documents;xdg-download;xdg-music;xdg-pictures;xdg-public-share;xdg-templates;xdg-videos;~/AppImages;~/Games;~/winboat;/mnt;/media;/run/media;
+    filesystems=/run/current-system/sw/share/themes:ro;/run/current-system/sw/share/icons:ro;/run/current-system/sw/share/X11/fonts:ro;~/.icons:ro;~/.themes:ro;xdg-data/icons:ro;xdg-data/themes:ro;xdg-data/fonts:ro;xdg-config/gtk-4.0:ro;xdg-config/gtk-3.0:ro;xdg-config/fontconfig:ro;xdg-config/qt5ct:ro;xdg-config/qt6ct:ro;xdg-config/Kvantum:ro;xdg-config/MangoHud:ro;/nix/store:ro;~/.var/app/com.valvesoftware.Steam/.local/share/Steam/userdata:ro;xdg-desktop;xdg-documents;xdg-download;xdg-music;xdg-pictures;xdg-public-share;xdg-templates;xdg-videos;~/Games;~/winboat;/mnt;/media;/run/media;
 
     [Environment]
-    MANGOHUD=1
     GTK_USE_PORTAL=1
     XDG_SESSION_TYPE=wayland
     XDG_SESSION_DESKTOP=Hyprland
@@ -74,4 +72,28 @@
     [Context]
     filesystems=xdg-config/MangoHud;
   '';
+
+  # Автозапуск и авто-восстановление Antigravity при краше Hyprland / сбросе GPU:
+  # - при рестарте Hyprland через start-hyprland цель hyprland-session.target
+  #   перезапускается и поднимает Antigravity обратно;
+  # - если упал сам Antigravity (например, Lost connection to Wayland при GPU reset),
+  #   systemd через 3 с заново открывает Antigravity.
+  # При обычном закрытии окна (код 0) сервис не перезапускается (Restart=on-failure).
+  systemd.user.services.antigravity = {
+    Unit = {
+      Description = "Antigravity (auto-start and crash recovery)";
+      PartOf = ["hyprland-session.target"];
+      After = ["hyprland-session.target" "pixel-shell.service"];
+      StartLimitIntervalSec = 60;
+      StartLimitBurst = 5;
+    };
+    Service = {
+      Type = "simple";
+      ExecStartPre = "${pkgs.coreutils}/bin/sleep 3";
+      ExecStart = "/run/current-system/sw/bin/antigravity";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = ["hyprland-session.target"];
+  };
 }

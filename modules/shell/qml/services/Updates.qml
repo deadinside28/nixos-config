@@ -23,23 +23,35 @@ Singleton {
     function markSeen() {
         Settings.data.updatesSeen = generation;
     }
-    function refresh() {
+    function refresh(force) {
+        proc.forceDiff = !!force;
         proc.running = false;
         proc.running = true;
     }
 
-    Component.onCompleted: refresh()
+    // Не грузим nix-daemon на старте сессии: проверяем обновления спустя 10 с,
+    // и только если текущее поколение ещё не отмечено как просмотренное.
+    Timer {
+        interval: 10000
+        running: true
+        onTriggered: root.refresh(false)
+    }
 
     Process {
         id: proc
+        property bool forceDiff: false
         onRunningChanged: root.loading = running
         command: ["sh", "-c", `
+            seen="$1"; force="$2"
             cur=$(readlink /nix/var/nix/profiles/system) || exit 0
             n=\${cur#system-}; n=\${n%-link}
             prev=$(for l in /nix/var/nix/profiles/system-*-link; do p=\${l##*/system-}; echo "\${p%-link}"; done | sort -n | awk -v n="$n" '$1 < n' | tail -n 1)
             echo "#gen $n \${prev:-0}"
+            if [ "$force" != "1" ] && [ "$seen" = "$n" ]; then
+                exit 0
+            fi
             [ -n "$prev" ] && nix store diff-closures "/nix/var/nix/profiles/system-$prev-link" "/nix/var/nix/profiles/system-$n-link" 2>/dev/null
-        `]
+        `, "sh", String(Settings.data.updatesSeen || 0), proc.forceDiff ? "1" : "0"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = [];

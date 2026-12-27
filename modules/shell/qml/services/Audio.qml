@@ -12,15 +12,14 @@ Singleton {
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
-    // Громкость в интерфейсе — в кубической шкале, как у wpctl, pavucontrol
-    // и клавиш громкости (binds.lua): PipeWire хранит линейный множитель, и
-    // «50%» на клавишах — это 0.125 в узле. Линейный ползунок отдавал почти
-    // весь ход тихой части, а клавиши и индикатор расходились вчетверо.
-    function toUi(linear) {
-        return Math.cbrt(Math.max(0, linear ?? 0));
+    // В Quickshell 0.3.2 PwNodeAudio.volume уже отдаётся и принимается
+    // в перцептивной (кубической) шкале PipeWire (как в wpctl/pavucontrol).
+    // Дополнительный pow(v, 3) давал 9-ю степень (0.7^9 = 0.04 — тишина ниже 70%).
+    function toUi(v) {
+        return Math.max(0, v ?? 0);
     }
     function fromUi(v) {
-        return Math.pow(Math.max(0, Math.min(1, v)), 3);
+        return Math.max(0, Math.min(1, v));
     }
     readonly property real volume: toUi(sink?.audio?.volume)
     readonly property bool muted: sink?.audio?.muted ?? false
@@ -40,11 +39,25 @@ Singleton {
         objects: [root.sink, root.source, ...root.sinks, ...root.sources, ...root.playbackStreams]
     }
 
+    property real _pendingVol: -1
+    Timer {
+        id: pendingVolClear
+        interval: 200
+        onTriggered: root._pendingVol = -1
+    }
+
     function setVolume(v) {
         if (sink?.audio) {
+            const clamped = Math.max(0, Math.min(1, v));
+            _pendingVol = clamped;
+            pendingVolClear.restart();
             sink.audio.muted = false;
-            sink.audio.volume = fromUi(v);
+            sink.audio.volume = fromUi(clamped);
         }
+    }
+    function stepVolume(delta) {
+        const base = _pendingVol >= 0 ? _pendingVol : volume;
+        setVolume(base + delta);
     }
     function toggleMute() {
         if (sink?.audio)

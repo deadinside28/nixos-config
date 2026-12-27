@@ -10,6 +10,29 @@ hl.bind(mainMod .. " + Q",           hl.dsp.window.close())
 hl.bind(mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
 -- Режим окон текущего стола: Лента → Мозаика → Главное окно → Смешанный → Плавающие
 hl.bind(mainMod .. " + SHIFT + Space", hl.dsp.exec_cmd("pixel-shell windows cycle"))
+-- KDE-подобные действия для плавающих окон: прижатие к половине экрана, сворачивание, поверх всех
+local function snapHalf(side)
+    return function()
+        local m = hl.get_active_monitor()
+        if not m then return end
+        local scale = (m.scale and m.scale > 0) and m.scale or 1
+        local mw = math.floor((m.width or 1920) / scale)
+        local mh = math.floor((m.height or 1080) / scale)
+        local mx = m.x or 0
+        local my = m.y or 0
+        local x = side == "right" and math.floor(mx + mw * 0.5) or (mx + 12)
+        local y = my + 12
+        local w = math.floor(mw * 0.49)
+        local h = math.floor(mh * 0.94)
+        hl.dispatch(hl.dsp.window.move({ x = x, y = y, exact = true }))
+        hl.dispatch(hl.dsp.window.resize({ x = w, y = h, exact = true }))
+    end
+end
+hl.bind(mainMod .. " + ALT + Left",  snapHalf("left"))
+hl.bind(mainMod .. " + ALT + Right", snapHalf("right"))
+hl.bind(mainMod .. " + ALT + Up",    hl.dsp.window.fullscreen({ mode = 1 }))
+hl.bind(mainMod .. " + ALT + Down",  hl.dsp.window.move({ workspace = "special:minimized", follow = false }))
+hl.bind(mainMod .. " + ALT + P",     hl.dsp.window.pin())
 hl.bind(mainMod .. " + D",           hl.dsp.window.fullscreen({ mode = 1 }))
 hl.bind(mainMod .. " + F",           hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + J",           hl.dsp.layout("togglesplit"))
@@ -40,7 +63,7 @@ hl.bind(mainMod .. " + SHIFT + 3", hl.dsp.window.move({ workspace = 3 }))
 hl.bind(mainMod .. " + SHIFT + 4", hl.dsp.window.move({ workspace = 4 }))
 hl.bind(mainMod .. " + SHIFT + G", hl.dsp.window.move({ workspace = 5 }))
 
--- Перемещение активного окна на воркспейсы второго монитора (5-8 на F1-F4)
+-- Перемещение активного окна на воркспейсы второго монитора (6-9 на F1-F4)
 hl.bind(mainMod .. " + SHIFT + F1", hl.dsp.window.move({ workspace = 6 }))
 hl.bind(mainMod .. " + SHIFT + F2", hl.dsp.window.move({ workspace = 7 }))
 hl.bind(mainMod .. " + SHIFT + F3", hl.dsp.window.move({ workspace = 8 }))
@@ -78,13 +101,15 @@ hl.bind("ALT + F10", hl.dsp.exec_cmd("pixel-record"))
 ------------------
 
 -- Application Launchers
+hl.bind(mainMod .. " + grave", hl.dsp.exec_cmd("pixel-shell cheatsheet toggle"))
 hl.bind(mainMod .. " + space", hl.dsp.exec_cmd("pixel-shell launcher toggle"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("pixel-shell clipboard toggle"))
 -- Диспетчер задач Pixel Shell в стиле MD3E (Ctrl + Shift + Escape и Win + Shift + Escape)
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("pixel-shell taskmanager toggle"))
 hl.bind(mainMod .. " + SHIFT + Escape", hl.dsp.exec_cmd("pixel-shell taskmanager toggle"))
--- Мониторинг (btop): выезжающий воркспейс special:monitor (Win + M)
-hl.bind(mainMod .. " + M", hl.dsp.workspace.toggle_special("monitor"))
+-- Мониторинг (btop): выезжающий воркспейс special:monitor (Win + M).
+-- Если btop ещё не запущен — запускаем его и сразу открываем special:monitor.
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("sh -c '(pgrep -f \"[c]lass btop-monitor\" >/dev/null || kitty --class btop-monitor -o font_size=12 btop &) ; hyprctl dispatch '\''hl.dsp.workspace.toggle_special(\"monitor\")'\'''"))
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("pixel-shell settings toggle"))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("pixel-shell quicksettings toggle"))
 hl.bind(mainMod .. " + Y", hl.dsp.exec_cmd("pixel-shell settings open style"))
@@ -125,7 +150,7 @@ hl.bind(mainMod .. " + 3", hl.dsp.focus({ workspace = 3 }))
 hl.bind(mainMod .. " + 4", hl.dsp.focus({ workspace = 4 }))
 hl.bind(mainMod .. " + G", hl.dsp.focus({ workspace = 5 }))
 
--- Переключение воркспейсов на втором мониторе (5-8 на F1-F4)
+-- Переключение воркспейсов на втором мониторе (6-9 на F1-F4)
 hl.bind(mainMod .. " + F1", hl.dsp.focus({ workspace = 6 }))
 hl.bind(mainMod .. " + F2", hl.dsp.focus({ workspace = 7 }))
 hl.bind(mainMod .. " + F3", hl.dsp.focus({ workspace = 8 }))

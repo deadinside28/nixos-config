@@ -26,7 +26,8 @@ PanelWindow {
     readonly property bool vertical: Bar.vertical
     readonly property int barSize: Bar.size
     readonly property string screenName: bar.modelData.name
-    readonly property bool hasFullscreen: (Hypr.activeWorkspaceFor(screenName)?.hasFullscreen ?? false) && Ui.panel === ""
+    readonly property bool panelHere: Ui.panel !== "" && Ui.activeScreen === screenName
+    readonly property bool hasFullscreen: (Hypr.activeWorkspaceFor(screenName)?.hasFullscreen ?? false) && !panelHere
 
     anchors {
         bottom: Bar.edge !== "top"

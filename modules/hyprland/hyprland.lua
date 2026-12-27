@@ -10,8 +10,10 @@ local function shell(name)
 end
 
 hl.on("hyprland.start", function()
-    -- Сначала передаём окружение Wayland, затем запускаем службы сессии.
-    hl.exec_cmd([[sh -c 'dbus-update-activation-environment --systemd --all && systemctl --user start hyprland-session.target']])
+    -- Сначала передаём окружение Wayland, затем перезапускаем службы сессии
+    -- (restart нужен, чтобы после краша и авто-перезапуска через start-hyprland
+    -- сервисы с PartOf=hyprland-session.target гарантированно поднялись заново).
+    hl.exec_cmd([[sh -c 'dbus-update-activation-environment --systemd --all && systemctl --user restart hyprland-session.target']])
     -- Курсор: тема и размер приходят из сессии (flake.nix → appearance).
     hl.exec_cmd([[sh -c 'hyprctl setcursor "$XCURSOR_THEME" "$XCURSOR_SIZE"']])
 end)
@@ -21,7 +23,6 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
-hl.env("MANGOHUD", "1")
 hl.env("HYPRCURSOR_THEME", os.getenv("XCURSOR_THEME") or "Adwaita")
 hl.env("HYPRCURSOR_SIZE", os.getenv("XCURSOR_SIZE") or "24")
 
@@ -51,6 +52,19 @@ hl.config({
     debug = {
         vfr = true, -- Динамическая частота кадров: не нагружает ГПУ, когда кадр не менялся
     },
+    cursor = {
+        -- Аппаратный курсор нужен для direct scanout (0% нагрузки Hyprland в полноэкранных играх).
+        -- Если на NVIDIA курсор начнёт пропадать — вернуть no_hardware_cursors = 1.
+        no_hardware_cursors = 0,
+        use_cpu_buffer = 2,
+    },
+    render = {
+        -- Не переключать монитор в HDR / wide-gamut автоматически при полноэкранном видео.
+        cm_auto_hdr = 0,
+        -- Отключено: на NVIDIA direct_scanout вызывает мерцание в полноэкранных играх и эмуляторах
+        -- (пропадающее только при появлении любого overlay-слоя поверх игры).
+        direct_scanout = 0,
+    },
     decoration = {
         rounding = 16,
         rounding_power = 2.4,
@@ -64,9 +78,10 @@ hl.config({
             enabled = true,
             size = 6,
             passes = 2,
-            new_optimizations = true,
+            new_optimizations = false,
             ignore_opacity = true,
             popups = false,
+            special = false,
             noise = 0.0117,
             contrast = 0.8916,
             brightness = 1.0,

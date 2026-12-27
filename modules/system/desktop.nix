@@ -8,7 +8,95 @@
   config,
   ...
 }: let
-  startHyprland = "${config.programs.hyprland.package}/bin/start-hyprland";
+  hypr = config.programs.hyprland.package;
+  recover = pkgs.writeShellScript "pixel-hypr-recover" ''
+    compositor=${hypr}/bin/Hyprland
+    ${builtins.readFile ../hyprland/recover.sh}
+  '';
+  startHyprland = pkgs.writeShellScript "pixel-start-hyprland" ''
+    exec ${hypr}/bin/start-hyprland --path ${recover}
+  '';
+
+  md3e = pkgs.callPackage ../shell/md3e/package.nix {};
+  greeterHyprMonitors = lib.concatStringsSep "\n" (map (m: let
+    mode = m.mode or null;
+  in
+    if mode == null
+    then ''hl.monitor({ output = "${m.name}", mode = "preferred", position = "auto", scale = "auto" })''
+    else ''hl.monitor({ output = "${m.name}", mode = "${mode.mode}", position = "${mode.position}", scale = "${toString mode.scale}" })'')
+  host.monitors);
+  greeterRun = pkgs.writeShellScript "pixel-greeter-run" ''
+    ${lib.getExe pkgs.quickshell} -p ${../shell/greeter/shell.qml}
+    ${hypr}/bin/hyprctl dispatch 'hl.dsp.exit()'
+  '';
+  # Hyprland 0.57+ использует Lua-конфиг (не старый Hyprlang)
+  greeterHyprConf = pkgs.writeText "pixel-greeter-hyprland.lua" ''
+    ${greeterHyprMonitors}
+
+    hl.config({
+      input = {
+        kb_layout = "us,ru",
+        kb_options = "grp:alt_shift_toggle",
+      },
+      misc = {
+        disable_hyprland_logo = true,
+        force_default_wallpaper = 0,
+        disable_splash_rendering = true,
+      },
+      decoration = {
+        blur = {
+          enabled = true,
+          size = 10,
+          passes = 3,
+          new_optimizations = true,
+          ignore_opacity = true,
+        },
+      },
+      animations = {
+        enabled = false,
+      },
+    })
+
+    -- Размытие живых обоев (mpvpaper / linux-wallpaperengine) под окном гритера
+    hl.layer_rule({
+      match = { namespace = "^pixel-greeter$" },
+      blur = true,
+      ignore_alpha = 0,
+    })
+
+    -- Нужен хотя бы один бинд, иначе Hyprland включает emergency mode
+    hl.bind("SUPER + M", hl.dsp.exit())
+
+    hl.on("hyprland.start", function()
+      hl.exec_cmd("${greeterRun}")
+    end)
+  '';
+  greeterBinPath = lib.makeBinPath (with pkgs; [
+    coreutils
+    mpvpaper
+    linux-wallpaperengine
+  ]);
+  startGreeter = pkgs.writeShellScript "pixel-greeter-session" ''
+    export PATH="${greeterBinPath}:$PATH"
+    export QT_QPA_PLATFORM=wayland
+    # Не будим xdg-desktop-portal / pipewire / gvfs под пользователем greeter:
+    # иначе на выходе из гритера падает xdg-desktop-portal-hyprland (coredump) и тормозит вход.
+    unset QT_QPA_PLATFORMTHEME GDK_DEBUG
+    export QSG_RHI_BACKEND=vulkan
+    export MANGOHUD=0
+    export DISABLE_MANGOHUD=1
+    export QML_IMPORT_PATH="${md3e}/${md3e.qmlPath}"
+    export QML_DISK_CACHE=aot,qmlc
+    export XDG_CACHE_HOME=/var/cache/pixel-greeter/cache
+    export mesa_glthread=false
+    export GALLIUM_THREAD=0
+    export XCURSOR_THEME="${appearance.cursorTheme}"
+    export XCURSOR_SIZE="${toString appearance.cursorSize}"
+    export PIXEL_GREETER_USER="${username}"
+    export PIXEL_GREETER_PRIMARY="${lib.optionalString (host.monitors != []) (builtins.head host.monitors).name}"
+    export PIXEL_GREETER_CMD="${startHyprland}"
+    exec ${hypr}/bin/Hyprland --config ${greeterHyprConf}
+  '';
 
   # Чей диалог выбора файлов: gtk — хостовый GTK, pixel — свой диалог
   # оболочки (pixel-portal), «Настройки → Система». pixel без оболочки сам
@@ -58,23 +146,36 @@ in {
     GDK_DEBUG = "portals";
   };
 
-  # Вход: greetd. При загрузке сразу автологин в Hyprland (initial_session),
-  # а после выхода из сессии — текстовый экран входа tuigreet. Блокировку
-  # экрана, уведомления и всё остальное даёт своя оболочка (modules/shell).
+  # Вход и выход: greetd с графическим MD3E-гритером Pixel Greeter
+  # (Quickshell + Pixel.MD3E поверх минимального Hyprland, без TTY и tuigreet).
+  # Заодно при вводе пароля на входе автоматически разблокируется gnome-keyring.
   services.greetd = {
     enable = true;
-    useTextGreeter = true;
+    useTextGreeter = false;
     settings = {
-      initial_session = {
-        command = startHyprland;
-        user = username;
-      };
       default_session = {
-        command = "${lib.getExe pkgs.tuigreet} --time --remember --asterisks --greeting 'NixOS' --cmd ${startHyprland}";
+        command = toString startGreeter;
         user = "greeter";
       };
     };
   };
+
+  # Стартуем greetd сразу, не дожидаясь plymouth-quit-wait (убирает 5–7 с чёрного экрана).
+  # Вывод уводим в journal, чтобы текст не просвечивал на VT1.
+  systemd.services.greetd = {
+    after = ["systemd-user-sessions.service" "plymouth-start.service"];
+    serviceConfig = {
+      StandardOutput = "journal";
+      StandardError = "journal";
+    };
+  };
+
+  # Общий кеш палитры (colors.json), обоев по мониторам и QML-кеша для экрана входа:
+  # пишет пользователь из Pixel Shell (Theming.qml), читает greeter.
+  systemd.tmpfiles.rules = [
+    "d /var/cache/pixel-greeter 0755 ${username} users -"
+    "d /var/cache/pixel-greeter/cache 0755 greeter greeter -"
+  ];
 
   # Оболочке нужны: шрифт значков Material Symbols, ночной режим,
   # яркость и редактор соединений для «Настроек».

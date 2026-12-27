@@ -31,14 +31,14 @@ PopupWindow {
     visible: false
 
     function show() {
+        Ui.claimPopup(root);
         visible = true;
     }
-
-    HyprlandFocusGrab {
-        windows: [root]
-        active: root.visible
-        onCleared: root.visible = false
+    function close() {
+        visible = false;
+        Ui.releasePopup(root);
     }
+    Component.onDestruction: Ui.releasePopup(root)
 
     Rectangle {
         anchors.fill: parent
@@ -76,7 +76,7 @@ PopupWindow {
                     text: modelData.name
                     onClicked: {
                         Apps.run(modelData.command);
-                        root.visible = false;
+                        root.close();
                     }
                 }
             }
@@ -87,7 +87,7 @@ PopupWindow {
                 text: "Новое окно"
                 onClicked: {
                     Apps.launch(root.entry);
-                    root.visible = false;
+                    root.close();
                 }
             }
             MenuRow {
@@ -96,7 +96,27 @@ PopupWindow {
                 text: root.pinned ? "Открепить" : "Закрепить на панели"
                 onClicked: {
                     root.pinned ? Settings.unpin(root.entry.id) : Settings.pin(root.entry.id);
-                    root.visible = false;
+                    root.close();
+                }
+            }
+            MenuRow {
+                visible: root.item.windows.length > 0
+                icon: "remove"
+                text: "Свернуть"
+                onClicked: {
+                    root.item.windows[0].activate();
+                    Hyprland.dispatch('hl.dsp.window.move({ workspace = "special:minimized", follow = false })');
+                    root.close();
+                }
+            }
+            MenuRow {
+                visible: root.item.windows.length > 0
+                icon: "keep"
+                text: "Поверх всех окон"
+                onClicked: {
+                    root.item.windows[0].activate();
+                    Hyprland.dispatch("hl.dsp.window.pin()");
+                    root.close();
                 }
             }
             MenuRow {
@@ -106,7 +126,7 @@ PopupWindow {
                 onClicked: {
                     for (const w of root.item.windows)
                         w.close();
-                    root.visible = false;
+                    root.close();
                 }
             }
         }

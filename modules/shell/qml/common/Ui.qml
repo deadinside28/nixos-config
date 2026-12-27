@@ -40,6 +40,7 @@ Singleton {
     property bool notesOpen: false // «Заметки» (modules/notes)
     property bool calendarOpen: false // «Календарь» (modules/calendar)
     property bool taskManagerOpen: false // «Диспетчер задач» (modules/taskmanager)
+    property bool protonOpen: false // «Proton» (modules/proton)
 
     // Раздел «Настроек»; пункт «Магазин» или «Диспетчер задач» открывает отдельное окно
     function goSettings(page) {
@@ -83,7 +84,37 @@ Singleton {
             return;
         open(name, screen);
     }
+    // Активное всплывающее меню панели задач (трей / AppMenu / Updates) — всегда только одно
+    property var activePopup: null
+    property real popupOpenedAt: 0
+    function claimPopup(p) {
+        const prev = activePopup;
+        activePopup = p;
+        if (p)
+            popupOpenedAt = Date.now();
+        if (prev && prev !== p) {
+            if (typeof prev.close === "function")
+                prev.close();
+            else
+                prev.visible = false;
+        }
+    }
+    function releasePopup(p) {
+        if (activePopup === p)
+            activePopup = null;
+    }
+
+    // Если переключили воркспейс с клавиатуры, пока открыто контекстное меню — закрываем его
+    Connections {
+        target: Hyprland
+        function onFocusedWorkspaceChanged() {
+            if (root.activePopup && Date.now() - root.popupOpenedAt > 150)
+                root.claimPopup(null);
+        }
+    }
+
     function open(name, screen) {
+        claimPopup(null);
         panelScreen = screen || (panel !== "" && panelScreen ? panelScreen : focusedScreen);
         panel = name;
     }

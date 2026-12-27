@@ -99,9 +99,16 @@ FloatingWindow {
         onActivated: win.newEvent()
     }
 
+    WindowBar {
+        id: winBar
+        window: win
+        icon: "calendar_month"
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: 12
+        anchors.topMargin: winBar.height + 12
         spacing: 12
 
         ColumnLayout {
@@ -112,6 +119,7 @@ FloatingWindow {
             // --- Шапка -----------------------------------------------
             RowLayout {
                 Layout.fillWidth: true
+                Layout.rightMargin: winBar.shown ? winBar.pillWidth + 8 : 0
                 spacing: 8
                 MText {
                     Layout.leftMargin: 8

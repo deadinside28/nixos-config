@@ -61,13 +61,19 @@ if sys.argv[1:3] == ["filechooser", "request"]:
         sys.exit(1)
     req = json.loads(sys.argv[3])
     open({os.path.join(work, "last-request")!r}, "w").write(sys.argv[3])
+    if mode == "crash":
+        open({mode_file!r}, "w").write("dead")
+        sys.exit(0)
     reply = {{"response": 1}} if mode == "cancel" else {{"response": 0, "paths": ["/tmp/Мой файл.txt"], "filter": "Текст"}}
     tmp = req["reply"] + ".tmp"
     open(tmp, "w").write(json.dumps(reply))
     os.rename(tmp, req["reply"])
+elif sys.argv[1:2] == ["show"]:
+    sys.exit(1 if mode in ("down", "dead") else 0)
 """)
 os.chmod(fake_shell, stat.S_IRWXU)
 os.environ["PIXEL_SHELL"] = fake_shell
+os.environ["PIXEL_PORTAL_HEALTH_SEC"] = "0.15"
 
 
 class FakeGtk(ServiceInterface):
@@ -114,6 +120,10 @@ async def main():
     open(mode_file, "w").write("down")
     resp, res = await fc.call_open_file("/org/freedesktop/portal/desktop/request/1_1/t3", "org.test", "", "Открыть", {})
     check("оболочка не отвечает → бэкенд GTK", gtk.calls == 1 and resp == 0 and res["uris"].value == ["file:///from/gtk"])
+
+    open(mode_file, "w").write("crash")
+    resp, res = await fc.call_open_file("/org/freedesktop/portal/desktop/request/1_1/t4", "org.test", "", "Открыть", {})
+    check("оболочка упала во время диалога → не зависает (response 2)", resp == 2 and not res)
     check("ответы не остаются в runtime", not [f for f in os.listdir(os.path.join(work, "pixel-portal")) if f.endswith(".json")])
     portal.terminate()
 

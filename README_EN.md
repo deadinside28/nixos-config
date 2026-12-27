@@ -3,13 +3,25 @@
 # ❄️ NixOS Gaming Config & Pixel Shell
 
 ![NixOS](https://img.shields.io/badge/NixOS-Unstable%20(Flakes)-5277C3?logo=nixos&logoColor=white)
-![Hyprland](https://img.shields.io/badge/Hyprland-0.56%20(Lua)-58E1FF?logo=hyprland&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-0.57.2%20(Lua)-58E1FF?logo=hyprland&logoColor=white)
 ![Quickshell](https://img.shields.io/badge/Shell-Pixel%20Shell%20(MD3E)-6750A4?logo=qt&logoColor=white)
 ![Kernel](https://img.shields.io/badge/Kernel-CachyOS%20%2B%20scx-1793D1)
 
-A declarative **NixOS** configuration (Flakes + Home Manager): a gaming desktop built on **Hyprland 0.56** (native Lua config) and a custom shell, **Pixel Shell**, powered by [Quickshell](https://quickshell.org) and a standalone **Material 3 Expressive (`Pixel.MD3E`)** QML component library in the style of Pixel desktop mode / Aluminium OS.
+A declarative **NixOS** configuration (Flakes + Home Manager): a gaming desktop built on **Hyprland 0.57.2** (native Lua config) and a custom shell, **Pixel Shell**, powered by [Quickshell](https://quickshell.org) and a standalone **Material 3 Expressive (`Pixel.MD3E`)** QML component library in the style of Pixel desktop mode / Aluminium OS.
 
 The goal is one cohesive desktop environment rather than a tiling WM with loosely bolted-on panels: fonts, wallpaper-derived colors, cursor, animations and file pickers match everywhere — across native GTK/Qt apps, Flatpak, `cpak` and AppImage.
+
+---
+
+## 🖼️ Screenshots
+
+![Desktop and Bento MD3E Fastfetch](docs/screenshots/desktop.webp)
+
+| Quick Settings & Notifications (MD3E) | App Launcher |
+| :---: | :---: |
+| ![Quick Settings](docs/screenshots/quicksettings.webp) | ![App Launcher](docs/screenshots/launcher.webp) |
+| **Settings (Wallpaper & Style)** | **Task Manager** |
+| ![Settings](docs/screenshots/settings.webp) | ![Task Manager](docs/screenshots/taskmanager.webp) |
 
 ---
 
@@ -17,10 +29,10 @@ The goal is one cohesive desktop environment rather than a tiling WM with loosel
 
 | Component | Model |
 | :--- | :--- |
-| **CPU** | AMD Ryzen 7 5700X3D (Curve Optimizer `-25` via `ryzen_smu`) |
-| **GPU** | AMD Radeon RX 7800 XT (`amdgpu`, `ppfeaturemask`, LACT) |
-| **Primary display** | LG Ultrawide `2560×1080 @ 100 Hz` (`HDMI-A-1`) |
-| **Secondary display** | Acer `1920×1080 @ 100 Hz` (`HDMI-A-2`) |
+| **CPU** | AMD Ryzen 7 5700X3D |
+| **GPU** | NVIDIA RTX 4060 + AMD (`amd`) |
+| **Primary display** | LG Ultrawide `2560×1080 @ 100 Hz` (`DP-3`) |
+| **Secondary display** | Acer `1920×1080 @ 100 Hz` (`HDMI-A-1`) |
 
 ---
 
@@ -41,7 +53,7 @@ Custom desktop shell (`modules/shell`) built with **Quickshell**, **Pixel.MD3E**
 
 * **Taskbar & Screen Frame (`ScreenHost` + `Taskbar`)** — unified host window with a single blur pass (no seams between the bar and slide-out panels), configurable edge, app strip, tray, notifications and status pill.
 * **App Launcher (`SUPER + Space`)** — fuzzy search, frequent apps, custom folders, calculator (`=2+2`), terminal runner (`>htop`) and web search.
-* **Quick Settings (`SUPER + N`)** — Android 16–style tiles, volume and brightness sliders (including external monitors via DDC/CI), MPRIS media controls and notification center.
+* **Quick Settings (`SUPER + N`)** — fixed-height two-column Android 16 / Pixel Desktop shade: split tiles, three separate MD3E slider cards (per-monitor DDC/CI brightness, microphone, master + per-app audio mixer), wavy-seekbar MPRIS media card and notification center with large screenshot previews.
 * **Circle to Search & Screen Translate (`SUPER + A` / `SUPER + SHIFT + T`)** — select any screen region for Google Lens search or live on-screen translation (RapidOCR + Tesseract fast models + Google Translate).
 * **Task Manager (`CTRL + SHIFT + Esc` / `SUPER + SHIFT + Esc`)** — live CPU, RAM, GPU (3D, copy, video decode/encode, VRAM), disk, network, processes, autostart and `systemd` services.
 * **Settings (`SUPER + S`)** — full system configuration GUI: Wi‑Fi/Network, Bluetooth, Displays (drag layout, VRR, auto-revert), Sound, Wallpaper & **Steam Workshop Wallpaper Engine**, App Menu Editor, Window Modes, Keyboard & Mouse, Storage, Services and **System** (edits `system.json` and rebuilds NixOS via `pixel-rebuild` with Polkit prompt and live progress).
@@ -53,16 +65,16 @@ Custom desktop shell (`modules/shell`) built with **Quickshell**, **Pixel.MD3E**
   * **Archiver** — standalone window for `zip`, `7z`, `rar`, `tar.*`.
 * **Android Quick Share** — built-in `pixel-quickshare` Rust service for sending/receiving files over LAN ([`docs/quickshare.md`](docs/quickshare.md)).
 * **Spring-loaded workspaces (`dndSpring`)** — drag files to screen edges to switch workspaces or scroll the window tape.
-* **Extras:** overview (`SUPER + TAB`), clipboard history (`SUPER + V`, `cliphist`), lock screen (`SUPER + ALT + L`), power menu (`SUPER + SHIFT + Q`), Polkit agent, OSD and automatic drive mounting (`pixel-automount`).
+* **Extras:** hotkey cheatsheet (`SUPER + ~`), overview (`SUPER + TAB`), clipboard history with image previews (`SUPER + V`, `cliphist`), lock screen (`SUPER + ALT + L`), **Pixel Greeter** login screen, Pixel Proton (global Proton flags & DLSS/FSR/XeSS DLL swapper), power menu (`SUPER + SHIFT + Q`), Polkit agent, OSD and automatic drive mounting (`pixel-automount`).
 
 ---
 
 ## ⚙️ System, Gaming & App Compatibility
 
-* **Kernel & performance:** `linuxPackages_cachyos` from [Chaotic-Nyx](https://github.com/chaotic-cx/nyx) + `sched-ext` (`scx-loader`), Ryzen Curve Optimizer via [`scripts/ruv.py`](scripts/ruv.py), quiet Plymouth boot and `greetd` autologin.
-* **Hyprland 0.56 (Lua):** `scrolling` layout by default with instant per-workspace window mode switching (`SUPER + SHIFT + Space`).
+* **Kernel & performance:** `linuxPackages_cachyos-eac-bin` from [Chaotic-Nyx](https://github.com/chaotic-cx/nyx) + `sched-ext` (`scx-loader`), signed NVIDIA modules (ryzen_smu disabled), quiet Plymouth boot and **Pixel Greeter** on `greetd` (Quickshell + `Pixel.MD3E` with PAM `gnome-keyring` unlock).
+* **Hyprland 0.57.2 (Lua):** `scrolling` layout by default with instant per-workspace window mode switching (`SUPER + SHIFT + Space`).
 * **Gaming & streaming:** Steam (Gamescope + `-pipewire`), Gamemode, MangoHud / MangoJuice, Lutris, Heroic, ProtonPlus, Protontricks, LACT, Sunshine (Moonlight / MoonDeck), GPU Screen Recorder (AV1, 60 FPS).
-* **Dev & AI:** Zed, Kitty + Fish + Fastfetch, Google Antigravity 2.0 (`antigravity-nix`), Claude Code, Codex, Ollama ROCm, Docker, Distrobox, WinBoat.
+* **Dev & AI:** Zed, Kitty + Fish + **Fastfetch** (Bento MD3E cards with vector NixOS logo via `kitty-direct`), Google Antigravity 2.0 (`antigravity-nix`), Claude Code, Codex, Docker, Distrobox, WinBoat.
 * **Uniform look & file pickers:** `Google Sans Medium` via `fontconfig`, Qt themed via GTK, unified `xdg-desktop-portal` file chooser across GTK3/4, Qt (`qt-portal-theme`), Flatpak, `cpak` and AppImage (`nix-ld` + FUSE direct execution, FHS mounts for `/usr/share/{fonts,icons,themes}`).
 
 ---
@@ -71,8 +83,8 @@ Custom desktop shell (`modules/shell`) built with **Quickshell**, **Pixel.MD3E**
 
 Configured in [`hosts/nixos/host.nix`](hosts/nixos/host.nix):
 
-* **Primary (`HDMI-A-1`, LG Ultrawide):** workspaces **1–4** + **5 (Gaming)** (`SUPER + [1–4, G]`). Games, Gamescope and launchers automatically open floating on workspace **5**.
-* **Secondary (`HDMI-A-2`, Acer):** workspaces **6–9** (`SUPER + [F1–F4]`) — **6:** Discord, **7:** Telegram, **8:** YouTube Music, **9:** Steam.
+* **Primary (`DP-3`, LG Ultrawide):** workspaces **1–4** + **5 (Gaming)** (`SUPER + [1–4, G]`). Games, Gamescope and launchers automatically open floating on workspace **5**.
+* **Secondary (`HDMI-A-1`, Acer):** workspaces **6–9** (`SUPER + [F1–F4]`) — **6:** Discord, **7:** Telegram, **8:** YouTube Music, **9:** Steam.
 
 ---
 
@@ -82,6 +94,7 @@ Main modifier: **`SUPER` (Win)**. Full list in [`modules/hyprland/binds.lua`](mo
 
 | Hotkey | Action |
 | :--- | :--- |
+| `SUPER + ~` | Hotkey cheatsheet |
 | `SUPER + Space` | App launcher |
 | `SUPER + W` / `T` / `E` / `C` | Chrome / Kitty / Files / Zed |
 | `SUPER + S` / `Y` / `N` | Settings / Wallpaper & style / Quick settings |

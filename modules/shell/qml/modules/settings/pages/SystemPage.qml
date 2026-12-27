@@ -34,7 +34,7 @@ SettingsPage {
     Process {
         id: pkgSearch
         property string q
-        command: ["nix", "search", "nixpkgs", q, "--json", "--quiet"]
+        command: ["nix", "search", "--inputs-from", Nix.flake, "nixpkgs", q, "--json", "--quiet"]
         stdout: StdioCollector {
             onStreamFinished: {
                 page.pkgSearching = false;
@@ -508,7 +508,7 @@ SettingsPage {
         ListItem {
             icon: "system_update_alt"
             title: "Обновить систему"
-            subtitle: "nix flake update + пересборка: свежие пакеты, ядро и драйверы"
+            subtitle: "nix flake update + сборка (boot): свежие пакеты, ядро и драйверы применятся после перезагрузки"
             disabled: SystemConfig.status === "running"
             chevron: true
             onClicked: SystemConfig.updateAndRebuild()
@@ -538,6 +538,13 @@ SettingsPage {
             onClicked: SystemConfig.collectGarbage()
         }
         ListItem {
+            icon: "backup"
+            title: "Создать резервную копию настроек и заметок"
+            subtitle: "Сохранить settings.json, system.json и заметки в ~/Backups/"
+            chevron: true
+            onClicked: SystemConfig.backupUserData()
+        }
+        ListItem {
             icon: "folder_code"
             title: "Открыть конфиг в редакторе"
             subtitle: Nix.flake.replace(Settings.home, "~")
@@ -551,12 +558,20 @@ SettingsPage {
         Repeater {
             model: SystemConfig.generations.slice(0, 8)
             ListItem {
+                id: genItem
                 required property var modelData
                 icon: modelData.current ? "radio_button_checked" : "history"
                 title: "Поколение " + modelData.number + (modelData.current ? " · текущее" : "")
                 subtitle: modelData.date.toLocaleString(Qt.locale("ru_RU"), "d MMMM yyyy, HH:mm")
                 clickable: false
                 selected: modelData.current
+                Button {
+                    visible: !genItem.modelData.current
+                    variant: "tonal"
+                    text: "Выбрать"
+                    disabled: SystemConfig.status === "running"
+                    onClicked: SystemConfig.switchGeneration(genItem.modelData.number)
+                }
             }
         }
         ListItem {

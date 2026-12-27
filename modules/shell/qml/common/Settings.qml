@@ -28,7 +28,7 @@ Singleton {
 
     // Версия формата settings.json. Растёт, когда ключ переименовывается
     // или меняет смысл; перевод старых значений — в migrate().
-    readonly property int schemaVersion: 3
+    readonly property int schemaVersion: 4
     // from — версия из файла; файлы старше схемы версии не хранят (1)
     function migrate(from) {
         if (from >= schemaVersion)
@@ -48,6 +48,9 @@ Singleton {
                 adapter.panelOpacity = 0.72;
             adapter.panelItemOpacity = 0.62;
         }
+        // 4: плитка режима планировщика scx-loader и авто-DND в играх
+        if (from < 4 && !adapter.qsTiles.includes("scx"))
+            adapter.qsTiles = [...adapter.qsTiles, "scx"];
         adapter.schemaVersion = schemaVersion;
     }
 
@@ -94,7 +97,7 @@ Singleton {
         JsonAdapter {
             id: adapter
 
-            property int schemaVersion: 3
+            property int schemaVersion: 4
 
             // Тема
             property bool darkMode: true
@@ -156,7 +159,7 @@ Singleton {
             property list<string> frameScreens: [] // пусто — на всех экранах
 
             // Быстрые настройки (шторка)
-            property list<string> qsTiles: ["internet", "bluetooth", "quickshare", "dnd", "night", "dark", "mic", "caffeine", "record", "screenshot", "lens", "translate", "clipboard"]
+            property list<string> qsTiles: ["internet", "bluetooth", "quickshare", "dnd", "scx", "night", "dark", "mic", "caffeine", "record", "screenshot", "lens", "translate", "clipboard"]
             property bool qsShowMedia: true
             property bool qsShowBrightness: true
             property bool showWorkspaces: true
@@ -170,6 +173,7 @@ Singleton {
 
             // Уведомления
             property bool dnd: false
+            property bool dndFullscreen: true // авто-«Не беспокоить» в полноэкранных играх/видео
             property string btAdapter: "" // hci0, hci1… — какой адаптер Bluetooth использовать
             property bool notifPopups: true
             property int notifTimeout: 6000
@@ -194,7 +198,7 @@ Singleton {
             property int rounding: 16
             property bool blur: true // размытие под окнами приложений
             property bool shellBlur: true // размытие самой панели задач и её менюшек
-            property int blurPasses: 3
+            property int blurPasses: 2
             property int blurSize: 6
             property bool blurXray: false // размывать только обои — заметно дешевле
             property real panelOpacity: 0.72 // непрозрачность панели и фона менюшек (стекло)
@@ -252,6 +256,8 @@ Singleton {
 
             // Мониторы: { "HDMI-A-1": { mode, position, scale, vrr } }
             property var monitors: ({})
+            // Профили наборов мониторов (hotplug): { "DP-3+HDMI-A-1": { "DP-3": {...}, ... } }
+            property var monitorProfiles: ({})
 
             // Обвести и найти / перевод экрана
             property string ocrLangs: "eng+rus" // языки распознавания (tesseract)

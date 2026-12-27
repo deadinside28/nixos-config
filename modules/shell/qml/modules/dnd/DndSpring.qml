@@ -43,8 +43,10 @@ Item {
         drop.accepted = false;
     }
 
+    // Создаём 6 краевых layer-окон только когда открыто хотя бы одно окно «Файлов»,
+    // чтобы в простое они не держали 6 отдельных Vulkan swapchain в VRAM.
     Variants {
-        model: Quickshell.screens
+        model: Files.windows.length > 0 ? Quickshell.screens : []
 
         Scope {
             id: perScreen

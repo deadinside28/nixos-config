@@ -1,4 +1,13 @@
-{appearance, ...}: {
+{pkgs, appearance, ...}: let
+  # Векторный логотип NixOS в пастельном акценте MD3E (512×512 PNG) для
+  # Kitty graphics protocol (kitty-direct): чёткий при любой ширине терминала.
+  nixosLogoPng = pkgs.runCommand "pixel-fastfetch-nixos-logo.png" {
+    nativeBuildInputs = [pkgs.librsvg];
+  } ''
+    sed 's/#ffffff/#b1c6ff/gi' ${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg > logo.svg
+    rsvg-convert -w 512 -h 512 logo.svg -o $out
+  '';
+in {
   # --- Терминал Kitty ---
   programs.kitty = {
     enable = true;
@@ -12,6 +21,7 @@
     };
     settings = {
       confirm_os_window_close = 0;
+      remember_window_size = false;
     };
     extraConfig = ''
       # Цвета из обоев: файл пишет matugen оболочки. globinclude не
@@ -19,43 +29,143 @@
       globinclude pixel-theme.conf
       # Моноширинный шрифт из «Настройки → Обои и стиль → Шрифт»
       globinclude pixel-font.conf
-      allow_remote_control yes
-      listen_on unix:/tmp/kitty
+      allow_remote_control socket-only
+      listen_on unix:@pixel-kitty
     '';
   };
 
-  # --- Fastfetch конфиг ---
+  # --- Fastfetch конфиг (карточки Bento в стиле MD3E) ---
   xdg.configFile."fastfetch/config.jsonc".text = ''
     {
       "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
       "logo": {
-        "type": "auto",
-        "padding": { "right": 3 }
+        "type": "kitty-direct",
+        "source": "${nixosLogoPng}",
+        "width": 22,
+        "height": 11,
+        "padding": {
+          "top": 4,
+          "left": 1,
+          "right": 2
+        }
       },
       "display": {
-        "separator": " -> ",
-        "color": { "separator": "white" }
+        "separator": "",
+        "size": {
+          "ndigits": 1
+        },
+        "freq": {
+          "spaceBeforeUnit": "never"
+        },
+        "percent": {
+          "type": 9,
+          "color": {
+            "green": "green",
+            "yellow": "yellow",
+            "red": "red"
+          }
+        },
+        "constants": [
+          "──────────────────────────────────────────",
+          "\u001b[90m│\u001b[42C│\u001b[42D\u001b[0m"
+        ]
       },
       "modules": [
-        { "type": "os", "key": "OS ", "keyColor": "white" },
-        { "type": "kernel", "key": " ├  ", "keyColor": "white" },
-        { "type": "packages", "key": " ├ 󰏖 ", "keyColor": "white" },
-        { "type": "shell", "key": " └  ", "keyColor": "white" },
-        "break",
-        { "type": "wm", "key": "WM ", "keyColor": "white" },
-        { "type": "theme", "key": " ├ 󰉼 ", "keyColor": "white" },
-        { "type": "icons", "key": " ├ 󰀻 ", "keyColor": "white" },
-        { "type": "terminal", "key": " ├  ", "keyColor": "white" },
-        { "type": "terminalfont", "key": " └  ", "keyColor": "white" },
-        "break",
-        { "type": "host", "key": "PC ", "keyColor": "white" },
-        { "type": "cpu", "key": " ├  ", "keyColor": "white" },
-        { "type": "gpu", "key": " ├ 󰢮 ", "keyColor": "white" },
-        { "type": "memory", "key": " ├  ", "keyColor": "white" },
-        { "type": "swap", "key": " ├ 󰓡 ", "keyColor": "white" },
-        { "type": "disk", "key": " ├  ", "folders": "/", "keyColor": "white" },
-        { "type": "disk", "key": " ├  ", "folders": "/mnt/GAMES", "keyColor": "white" },
-        { "type": "display", "key": " └ 󰍹 ", "keyColor": "white" }
+        {
+          "type": "custom",
+          "format": "{#90}╭─ {#34}System {#90}─────────────────────────────────╮{#}"
+        },
+        {
+          "type": "os",
+          "key": "{$2}{#34}  {#}",
+          "format": "{pretty-name}"
+        },
+        {
+          "type": "kernel",
+          "key": "{$2}{#34}  {#}",
+          "format": "{sysname} {release}"
+        },
+        {
+          "type": "packages",
+          "key": "{$2}{#34}󰏖  {#}",
+          "format": "{nix-all} nix{?flatpak-all} · {flatpak-all} flatpak{?}{?appimage} · {appimage} appimage{?}"
+        },
+        {
+          "type": "shell",
+          "key": "{$2}{#34}  {#}",
+          "format": "{pretty-name} {version}"
+        },
+        {
+          "type": "custom",
+          "format": "{#90}╰{$1}╯{#}"
+        },
+        {
+          "type": "custom",
+          "format": "{#90}╭─ {#34}Desktop {#90}────────────────────────────────╮{#}"
+        },
+        {
+          "type": "wm",
+          "key": "{$2}{#34}  {#}",
+          "format": "{pretty-name} {version}"
+        },
+        {
+          "type": "theme",
+          "key": "{$2}{#34}󰉼  {#}",
+          "format": "{?theme1}{theme1}{?}{/theme1}{theme2}{/}"
+        },
+        {
+          "type": "icons",
+          "key": "{$2}{#34}󰀻  {#}",
+          "format": "{?icons1}{icons1}{?}{/icons1}{icons2}{/}"
+        },
+        {
+          "type": "terminal",
+          "key": "{$2}{#34}  {#}",
+          "format": "{pretty-name} {version}"
+        },
+        {
+          "type": "custom",
+          "format": "{#90}╰{$1}╯{#}"
+        },
+        {
+          "type": "custom",
+          "format": "{#90}╭─ {#34}Hardware {#90}───────────────────────────────╮{#}"
+        },
+        {
+          "type": "cpu",
+          "key": "{$2}{#34}  {#}",
+          "format": "{name} @ {freq-max}"
+        },
+        {
+          "type": "gpu",
+          "key": "{$2}{#34}󰢮  {#}",
+          "format": "{vendor} {name}"
+        },
+        {
+          "type": "memory",
+          "key": "{$2}{#34}  {#}",
+          "format": "{used} / {total} ({percentage})"
+        },
+        {
+          "type": "disk",
+          "key": "{$2}{#34}  {#}",
+          "folders": "/",
+          "format": "{size-used} / {size-total} ({size-percentage}) · {filesystem}"
+        },
+        {
+          "type": "display",
+          "key": "{$2}{#34}󰍹  {#}",
+          "compactType": "original-with-refresh-rate"
+        },
+        {
+          "type": "custom",
+          "format": "{#90}╰{$1}╯{#}"
+        },
+        {
+          "type": "colors",
+          "paddingLeft": 2,
+          "symbol": "circle"
+        }
       ]
     }
   '';

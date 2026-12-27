@@ -33,6 +33,31 @@ rustPlatform.buildRustPackage {
   nativeBuildInputs = [pkg-config protobuf makeWrapper];
   buildInputs = [dbus];
 
+  # Обход rust-lang/rust#148922 (never-type fallback в новом rustc) в крейте bluer 0.17.3:
+  # явно указываем тип возврата `()` у вызовов call_method / method_call без возвращаемого значения.
+  preBuild = ''
+    bluer="$NIX_BUILD_TOP/cargo-vendor-dir/bluer-0.17.3/src"
+    if [ -d "$bluer" ]; then
+      substituteInPlace "$bluer/adapter.rs" \
+        --replace-fail 'self.call_method("SetDiscoveryFilter",' 'self.call_method::<_, ()>("SetDiscoveryFilter",' \
+        --replace-fail 'self.call_method("StartDiscovery",' 'self.call_method::<_, ()>("StartDiscovery",' \
+        --replace-fail 'self.call_method("RemoveDevice",' 'self.call_method::<_, ()>("RemoveDevice",'
+      substituteInPlace "$bluer/adv.rs" \
+        --replace-fail 'proxy.method_call(MANAGER_INTERFACE, "RegisterAdvertisement",' 'proxy.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RegisterAdvertisement",'
+      substituteInPlace "$bluer/agent.rs" \
+        --replace-fail 'proxy.method_call(MANAGER_INTERFACE, "RegisterAgent",' 'proxy.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RegisterAgent",' \
+        --replace-fail 'proxy.method_call(MANAGER_INTERFACE, "RequestDefaultAgent",' 'proxy.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RequestDefaultAgent",'
+      substituteInPlace "$bluer/gatt/local.rs" \
+        --replace-fail 'proxy.method_call(MANAGER_INTERFACE, "RegisterApplication",' 'proxy.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RegisterApplication",' \
+        --replace-fail '.method_call(MANAGER_INTERFACE, "RegisterApplication",' '.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RegisterApplication",'
+      substituteInPlace "$bluer/gatt/remote.rs" \
+        --replace-fail 'self.call_method("WriteValue",' 'self.call_method::<_, ()>("WriteValue",' \
+        --replace-fail 'self.call_method("StartNotify",' 'self.call_method::<_, ()>("StartNotify",'
+      substituteInPlace "$bluer/monitor.rs" \
+        --replace-fail 'proxy.method_call(MANAGER_INTERFACE, "RegisterMonitor",' 'proxy.method_call::<(), _, _, _>(MANAGER_INTERFACE, "RegisterMonitor",'
+    fi
+  '';
+
   # уведомления согласия, буфер обмена, «Открыть папку»; nmcli — Wi-Fi Direct
   # и точка доступа в rqs_lib
   postInstall = ''

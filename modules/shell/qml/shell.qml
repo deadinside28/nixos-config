@@ -34,6 +34,8 @@ import qs.modules.notes
 import qs.modules.calendar
 import qs.modules.filechooser
 import qs.modules.taskmanager
+import qs.modules.proton
+import qs.modules.cheatsheet
 
 ShellRoot {
     id: root
@@ -71,6 +73,7 @@ ShellRoot {
     LensOverlay {}
     ClipboardPanel {}
     Overview {}
+    Cheatsheet {}
     PolkitDialog {}
     SettingsWindow {}
     UpdateWindow {}
@@ -81,6 +84,7 @@ ShellRoot {
     FileChooserWindows {}
     ShareWindows {}
     TaskManagerWindow {}
+    ProtonWindow {}
     DndSpring {}
 
     Ipc {}

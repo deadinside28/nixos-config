@@ -39,9 +39,16 @@ Scope {
                 onActivated: search.text !== "" ? search.text = "" : Ui.settingsOpen = false
             }
 
+            WindowBar {
+                id: winBar
+                window: win
+                icon: "settings"
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 12
+                anchors.topMargin: winBar.height + 12
                 spacing: 12
 
                 // --- Навигация -------------------------------------------

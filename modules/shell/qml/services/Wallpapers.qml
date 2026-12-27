@@ -52,8 +52,13 @@ Singleton {
         return frame ? frame : (w.preview ?? "");
     }
 
-    // По основному (первому) монитору считаются цвета и рисуется экран блокировки.
-    readonly property string primaryScreen: Quickshell.screens[0]?.name ?? ""
+    // По основному монитору (первый из host.nix, если подключён) считаются цвета и экран блокировки.
+    readonly property string primaryScreen: {
+        const preferred = Nix.hostMonitors?.[0]?.name ?? "";
+        if (preferred && Quickshell.screens.some(s => s.name === preferred))
+            return preferred;
+        return Quickshell.screens[0]?.name ?? "";
+    }
     readonly property string image: {
         const _ = Settings.data.screenWallpapers;
         const __ = Settings.data.wallpaper + Settings.data.wallpaperType + Settings.data.enginePreview;
@@ -100,5 +105,9 @@ Singleton {
         if (files.length)
             set(files[Math.floor(Math.random() * files.length)]);
     }
-    Component.onCompleted: refresh()
+    Timer {
+        interval: 5000
+        running: true
+        onTriggered: root.refresh()
+    }
 }

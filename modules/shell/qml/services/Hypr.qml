@@ -27,11 +27,15 @@ Singleton {
     function focusWorkspace(id) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`);
     }
+    function normAddr(address) {
+        const a = String(address ?? "");
+        return a.startsWith("0x") ? a : ("0x" + a);
+    }
     function focusWindow(address) {
-        Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${address}" })`);
+        Hyprland.dispatch(`hl.dsp.focus({ window = "address:${normAddr(address)}" })`);
     }
     function closeWindow(address) {
-        Hyprland.dispatch(`hl.dsp.window.close({ window = "address:0x${address}" })`);
+        Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${normAddr(address)}" })`);
     }
     function exit() {
         Hyprland.dispatch("hl.dsp.exit()");

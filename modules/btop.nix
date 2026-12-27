@@ -1,13 +1,17 @@
-# btop — единственный системный монитор (вместо Mission Center).
-# Открывается выезжающим воркспейсом на SUPER+M / SUPER+SHIFT+Esc /
-# Ctrl+Shift+Esc, см. binds.lua и windowrules.lua.
-{pkgs, ...}: {
+# btop — консольный системный монитор в выезжающем воркспейсе special:monitor.
+# Открывается на SUPER+M (см. binds.lua и windowrules.lua).
+# Графический диспетчер задач — Pixel Shell Task Manager (Ctrl+Shift+Esc / Super+Shift+Esc).
+{pkgs, osConfig, ...}: {
   programs.btop = {
     enable = true;
 
-    # Графики видеокарты AMD: btop читает их через rocm-smi. Без этой
-    # сборки блока GPU просто нет.
-    package = pkgs.btop.override {rocmSupport = true;};
+    # Для NVIDIA обычный pkgs.btop (100% из cache.nixos.org, без тяжелого CUDA):
+    # GPU NVIDIA он подхватывает сам в рантайме через libnvidia-ml.so.1.
+    # Для AMD нужен btop-rocm (rocm-smi).
+    package =
+      if osConfig.pixel.gpu.nvidia
+      then pkgs.btop
+      else pkgs.btop-rocm;
 
     settings = {
       # Тема из комплекта btop. Сменить на лету: Esc → Options → Color theme,

@@ -8,9 +8,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.common
 import qs.widgets
 import qs.services
+import qs.modules.settings
 import Pixel.MD3E
 
 Overlay {
@@ -24,9 +26,60 @@ Overlay {
     readonly property bool searching: query.trim() !== ""
     // Открытая папка меню («Настройки → Приложения → Меню приложений»)
     property string folder: ""
-    readonly property var results: searching ? Apps.search(query) : Apps.launcherItems(folder)
+    property var fileResults: []
+    readonly property var settingResults: searching && calc === "" && !query.trim().startsWith(">")
+        ? SettingsIndex.search(query).slice(0, 4).map(p => ({
+            kind: "setting",
+            name: p.title,
+            comment: "Настройки · " + p.subtitle,
+            micon: p.icon,
+            page: p.page
+        }))
+        : []
+    readonly property var results: searching
+        ? [...Apps.search(query), ...settingResults, ...fileResults]
+        : Apps.launcherItems(folder)
     readonly property int columns: Math.max(3, Math.min(10, Settings.data.launcherColumns))
     property int current: 0
+
+    Timer {
+        id: fileSearchTimer
+        interval: 180
+        onTriggered: {
+            const q = root.query.trim();
+            if (q.length < 2 || root.calc !== "" || q.startsWith(">")) {
+                root.fileResults = [];
+                return;
+            }
+            fileSearchProc.running = false;
+            fileSearchProc.command = [
+                "sh", "-c",
+                'find "$1" -maxdepth 4 -not -path "*/.*" -iname "*$2*" 2>/dev/null | head -n 6',
+                "sh", Settings.home, q
+            ];
+            fileSearchProc.running = true;
+        }
+    }
+    Process {
+        id: fileSearchProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const notesDir = Settings.data.notesDir || (Settings.home + "/Documents/Заметки");
+                root.fileResults = text.split("\n").filter(p => p).map(p => {
+                    const name = p.split("/").pop();
+                    const rel = p.startsWith(Settings.home + "/") ? "~/" + p.slice(Settings.home.length + 1) : p;
+                    const isNote = p.startsWith(notesDir + "/") && name.endsWith(".md");
+                    return {
+                        kind: isNote ? "note" : "file",
+                        name: isNote ? name.replace(/\.md$/, "") : name,
+                        comment: isNote ? "Заметка · " + rel : rel,
+                        micon: isNote ? "description" : "insert_drive_file",
+                        path: p
+                    };
+                });
+            }
+        }
+    }
 
     // Откуда выезжает меню приложений: со стороны докбара ("bar") или из
     // выбранного края рамки экрана ("bottom" | "top" | "left" | "right")
@@ -40,12 +93,19 @@ Overlay {
             query = "";
             search.text = "";
             folder = "";
+            fileResults = [];
             current = 0;
             search.forceFocus();
             Qt.callLater(() => search.forceFocus());
         }
     }
-    onQueryChanged: current = 0
+    onQueryChanged: {
+        current = 0;
+        if (query.trim().length < 2)
+            fileResults = [];
+        else
+            fileSearchTimer.restart();
+    }
     onFolderChanged: current = 0
 
     // Если нажали клавишу, пока фокус ещё не перешёл в поле ввода — сразу пишем в поиск
@@ -97,11 +157,26 @@ Overlay {
     function activate(i) {
         if (i >= results.length)
             return;
-        if (results[i].isFolder) {
-            folder = results[i].folder;
+        const item = results[i];
+        if (item.isFolder) {
+            folder = item.folder;
             return;
         }
-        Apps.launch(results[i]);
+        if (item.kind === "setting") {
+            Ui.openSettings(item.page);
+            return;
+        }
+        if (item.kind === "note") {
+            Ui.notesOpen = true;
+            Ui.close();
+            return;
+        }
+        if (item.kind === "file") {
+            Files.openFile(item.path);
+            Ui.close();
+            return;
+        }
+        Apps.launch(item);
         Ui.close();
     }
     function runQuery() {
@@ -145,6 +220,9 @@ Overlay {
             : Math.max(root.insetTop + root.edgeClearance, root.insetTop + (root.height - root.insetTop - root.insetBottom - height) / 2)
         opacity: Math.min(1, root.clampedProgress * 1.15)
         scale: 0.94 + 0.06 * root.clampedProgress
+        // Кешируем карточку в GPU-текстуру только на время анимации открытия/закрытия
+        layer.enabled: root.progress > 0.001 && root.progress < 0.999
+        layer.smooth: true
         transformOrigin: root.edge === "left" ? Item.Left : root.edge === "right" ? Item.Right : root.edge === "top" ? Item.Top : Item.Bottom
         color: Theme.panel
 
@@ -162,7 +240,7 @@ Overlay {
                 id: search
                 Layout.fillWidth: true
                 icon: "search"
-                placeholder: "Поиск приложений, расчёты, интернет"
+                placeholder: "Поиск приложений, настроек, файлов, расчёты"
                 fieldColor: Theme.panelTile
                 onTextChanged: root.query = text
                 onAccepted: root.runQuery()
@@ -340,8 +418,23 @@ Overlay {
                             anchors.rightMargin: 12
                             spacing: 16
                             AppIcon {
+                                visible: !row.modelData.micon
                                 size: 36
-                                icon: row.modelData.icon
+                                icon: row.modelData.icon ?? ""
+                            }
+                            Rectangle {
+                                visible: !!row.modelData.micon
+                                implicitWidth: 36
+                                implicitHeight: 36
+                                radius: 18
+                                color: row.modelData.kind === "setting" ? Theme.primaryContainer : Theme.tertiaryContainer
+                                MIcon {
+                                    anchors.centerIn: parent
+                                    icon: row.modelData.micon ?? ""
+                                    size: 20
+                                    fill: 1
+                                    color: row.modelData.kind === "setting" ? Theme.fgPrimaryContainer : Theme.fgTertiaryContainer
+                                }
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true

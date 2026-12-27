@@ -3,6 +3,7 @@ pragma Singleton
 // Сервер уведомлений: история (центр уведомлений) и всплывающие карточки.
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.common
 
@@ -15,6 +16,15 @@ Singleton {
     property var popups: []
 
     signal notified(var notification)
+
+    // Есть ли сейчас полноэкранное окно (игра/видео) на любом активном воркспейсе
+    readonly property bool fullscreenActive: {
+        for (const m of Hyprland.monitors.values)
+            if (m.activeWorkspace?.hasFullscreen)
+                return true;
+        return false;
+    }
+    readonly property bool effectiveDnd: Settings.data.dnd || (Settings.data.dndFullscreen && fullscreenActive)
 
     NotificationServer {
         id: server
@@ -37,7 +47,7 @@ Singleton {
                 n.dismiss();
                 return;
             }
-            if (critical || (!Settings.data.dnd && Settings.data.notifPopups)) {
+            if (critical || (!root.effectiveDnd && Settings.data.notifPopups)) {
                 root.popups = [n, ...root.popups].slice(0, 5);
             }
             root.notified(n);
@@ -62,6 +72,8 @@ Singleton {
         return n.expireTimeout > 0 ? Math.min(n.expireTimeout, 30000) : Settings.data.notifTimeout;
     }
     function icon(n) {
+        if (!n)
+            return "";
         if (n.appIcon)
             return n.appIcon;
         if (n.desktopEntry) {

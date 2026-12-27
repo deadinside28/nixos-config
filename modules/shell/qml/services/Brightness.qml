@@ -26,7 +26,12 @@ Singleton {
         detecting = true;
         detect.running = true;
     }
-    Component.onCompleted: refresh()
+    // DDC/CI медленный (опрос I2C) — запускаем через 2 с после отрисовки оболочки
+    Timer {
+        interval: 2000
+        running: true
+        onTriggered: root.refresh()
+    }
 
     Process {
         id: detect

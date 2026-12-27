@@ -71,6 +71,13 @@ SettingsPage {
                 m[mon.name] = cfg(mon);
         }
         Settings.data.monitors = m;
+        // Запоминаем профиль под текущий набор подключённых мониторов (для hotplug)
+        const key = monitors.map(mon => mon.name).slice().sort().join("+");
+        if (key) {
+            const profs = Object.assign({}, Settings.data.monitorProfiles ?? {});
+            profs[key] = JSON.parse(JSON.stringify(m));
+            Settings.data.monitorProfiles = profs;
+        }
         draft = {};
         countdown = 15;
         refreshLater.restart();

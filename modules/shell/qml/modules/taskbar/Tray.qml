@@ -47,7 +47,12 @@ Rectangle {
             color: overflow.visible ? Theme.fgSecondaryContainer : Theme.fgSurfaceVariant
         }
         StateLayer {
-            onClicked: overflow.visible = !overflow.visible
+            onClicked: {
+                if (overflow.visible)
+                    overflow.close();
+                else
+                    overflow.open();
+            }
         }
     }
 
@@ -76,11 +81,15 @@ Rectangle {
         color: "transparent"
         visible: false
 
-        HyprlandFocusGrab {
-            windows: [overflow]
-            active: overflow.visible
-            onCleared: overflow.visible = false
+        function open() {
+            Ui.claimPopup(overflow);
+            visible = true;
         }
+        function close() {
+            visible = false;
+            Ui.releasePopup(overflow);
+        }
+        Component.onDestruction: Ui.releasePopup(overflow)
 
         Rectangle {
             anchors.fill: parent

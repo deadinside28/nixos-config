@@ -23,7 +23,7 @@
     "steam": true,
     "gamescope": true,
     "gamemode": true,
-    "wineHostDialogs": true
+    "wineHostDialogs": false
   },
   "firewall": {
     "tcp": [

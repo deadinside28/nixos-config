@@ -44,6 +44,12 @@ Scope {
         }
     }
     IpcHandler {
+        target: "cheatsheet"
+        function toggle(): void {
+            Ui.toggle("cheatsheet");
+        }
+    }
+    IpcHandler {
         target: "power"
         function toggle(): void {
             Ui.toggle("power");
@@ -107,6 +113,15 @@ Scope {
         }
         function open(): void {
             Ui.taskManagerOpen = true;
+        }
+    }
+    IpcHandler {
+        target: "proton"
+        function toggle(): void {
+            Ui.protonOpen = !Ui.protonOpen;
+        }
+        function open(): void {
+            Ui.protonOpen = true;
         }
     }
     IpcHandler {

@@ -12,7 +12,9 @@ import Pixel.MD3E
 Rectangle {
     id: root
     required property var lock
+    property bool capsOn: Keyboard.capsLock
     color: Theme.surfaceDim
+    Component.onCompleted: Keyboard.refresh()
 
     Image {
         id: wall
@@ -89,24 +91,28 @@ Rectangle {
             Component.onCompleted: forceFocus()
 
             // Тряска при ошибке
+            transform: Translate {
+                id: shakeTx
+                x: 0
+            }
             SequentialAnimation {
                 id: shake
                 loops: 2
                 NumberAnimation {
-                    target: field
-                    property: "anchors.horizontalCenterOffset"
+                    target: shakeTx
+                    property: "x"
                     to: -12
                     duration: 50
                 }
                 NumberAnimation {
-                    target: field
-                    property: "anchors.horizontalCenterOffset"
+                    target: shakeTx
+                    property: "x"
                     to: 12
                     duration: 50
                 }
                 NumberAnimation {
-                    target: field
-                    property: "anchors.horizontalCenterOffset"
+                    target: shakeTx
+                    property: "x"
                     to: 0
                     duration: 50
                 }
@@ -118,6 +124,63 @@ Rectangle {
             text: root.lock.busy ? "Проверка…" : root.lock.error
             color: root.lock.error ? Theme.error : "white"
             visible: text !== ""
+        }
+
+        // Индикаторы раскладки (RU/EN) и Caps Lock
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: 8
+
+            Rectangle {
+                visible: Keyboard.code !== ""
+                implicitHeight: 30
+                implicitWidth: kbRow.implicitWidth + 20
+                radius: height / 2
+                color: Theme.alpha(Theme.surfaceContainerHigh, 0.8)
+                RowLayout {
+                    id: kbRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    MIcon {
+                        icon: "language"
+                        size: 16
+                        color: Theme.primary
+                    }
+                    MText {
+                        text: Keyboard.code
+                        size: Theme.type.labelM
+                        weight: Theme.strongWeight
+                        color: Theme.fgSurface
+                    }
+                }
+                StateLayer {
+                    onClicked: Keyboard.next()
+                }
+            }
+
+            Rectangle {
+                visible: root.capsOn
+                implicitHeight: 30
+                implicitWidth: capsRow.implicitWidth + 20
+                radius: height / 2
+                color: Theme.alpha(Theme.tertiaryContainer, 0.9)
+                RowLayout {
+                    id: capsRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    MIcon {
+                        icon: "keyboard_capslock"
+                        size: 16
+                        color: Theme.fgTertiaryContainer
+                    }
+                    MText {
+                        text: "Caps Lock"
+                        size: Theme.type.labelM
+                        weight: Theme.strongWeight
+                        color: Theme.fgTertiaryContainer
+                    }
+                }
+            }
         }
     }
 
@@ -135,4 +198,8 @@ Rectangle {
 
     // Клавиши громкости и т.п. сюда не доходят — и не надо.
     Keys.onEscapePressed: root.lock.password = ""
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_CapsLock)
+            root.capsOn = !root.capsOn;
+    }
 }

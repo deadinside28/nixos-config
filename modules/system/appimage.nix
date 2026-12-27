@@ -56,6 +56,9 @@
       # GTK и glib через nix-ld, а они могут конфликтовать с библиотеками,
       # которые лежат внутри образа.
       export QT_QPA_PLATFORMTHEME=xdgdesktopportal
+      # Сбрасываем хостовый QT_PLUGIN_PATH (qt-hyprland-theme), чтобы не
+      # конфликтовал со встроенным Qt внутри AppImage
+      unset QT_PLUGIN_PATH
       export GTK_USE_PORTAL=1
       export GDK_DEBUG=portals
 

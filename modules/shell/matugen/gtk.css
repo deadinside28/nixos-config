@@ -61,7 +61,7 @@
 @define-color shade_color rgba(0, 0, 0, 0.18);
 @define-color scrollbar_outline_color {{colors.outline_variant.default.hex}};
 
-/* Старые имена GTK3 — их читают Nemo и прочие не-libadwaita приложения. */
+/* Старые имена GTK3 — их читают не-libadwaita приложения. */
 @define-color theme_bg_color @window_bg_color;
 @define-color theme_fg_color @window_fg_color;
 @define-color theme_base_color @view_bg_color;

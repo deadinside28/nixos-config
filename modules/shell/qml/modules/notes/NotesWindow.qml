@@ -96,9 +96,16 @@ Scope {
                 onActivated: win.preview = !win.preview
             }
 
+            WindowBar {
+                id: winBar
+                window: win
+                icon: "description"
+            }
+
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 12
+                anchors.topMargin: winBar.height + 12
                 spacing: 12
 
                 // --- Список -------------------------------------------------

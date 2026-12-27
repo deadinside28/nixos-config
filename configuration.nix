@@ -4,6 +4,8 @@
 {...}: {
   imports = [
     ./modules/system/boot.nix
+    ./modules/system/eac.nix
+    ./modules/system/gpu-nvidia.nix
     ./modules/system/network.nix
     ./modules/system/services.nix
     ./modules/system/desktop.nix

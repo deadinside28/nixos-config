@@ -35,7 +35,9 @@ Rectangle {
         Rectangle {
             id: fill
             height: parent.height
-            width: Math.max(parent.height, parent.width * Math.max(0, Math.min(1, root.value)))
+            // Диапазон заполнения строго [height, width], чтобы 0…100%
+            // линейно совпадали с положением курсора правее значка
+            width: parent.height + (parent.width - parent.height) * Math.max(0, Math.min(1, root.value))
             radius: height / 2
             color: root.muted ? Theme.outline : Theme.primary
             Behavior on width {
@@ -58,7 +60,8 @@ Rectangle {
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
         function update(x) {
-            root.moved(Math.max(0, Math.min(1, x / width)));
+            const span = Math.max(1, width - root.height);
+            root.moved(Math.max(0, Math.min(1, (x - root.height) / span)));
         }
         onPressed: event => {
             if (event.x < root.height)
@@ -73,7 +76,11 @@ Rectangle {
             if (event.x < root.height)
                 root.iconClicked();
         }
-        onWheel: event => root.moved(Math.max(0, Math.min(1, root.value + (event.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: event => {
+            const steps = event.angleDelta.y !== 0 ? event.angleDelta.y / 120 : 0;
+            if (steps !== 0)
+                root.moved(Math.max(0, Math.min(1, root.value + steps * 0.03)));
+        }
     }
 
     MIcon {

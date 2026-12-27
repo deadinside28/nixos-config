@@ -173,10 +173,30 @@ Singleton {
         run(mode === "build" ? "Проверка сборки" : "Применение настроек", ["pixel-rebuild", mode ?? "switch"]);
     }
     function updateAndRebuild() {
-        run("Обновление системы", ["pixel-rebuild", "switch", "--update"]);
+        run("Обновление системы", ["pixel-rebuild", "boot", "--update"]);
     }
     function rollback() {
         run("Откат", ["pixel-rebuild", "rollback"]);
+    }
+    function switchGeneration(num) {
+        run("Переключение на поколение " + num, ["pixel-rebuild", "rollback-to", String(num)]);
+    }
+    function backupUserData() {
+        const notesDir = Settings.data.notesDir || (Settings.home + "/Documents/Заметки");
+        Quickshell.execDetached(["bash", "-c", `
+            dir="$HOME/Backups"
+            mkdir -p "$dir"
+            out="$dir/pixel-backup-$(date +%F_%H-%M-%S).tar.gz"
+            items=()
+            [ -f "$1" ] && items+=("$1")
+            [ -f "$2" ] && items+=("$2")
+            [ -d "$3" ] && items+=("$3")
+            if [ \${#items[@]} -gt 0 ] && tar -czf "$out" "\${items[@]}" 2>/dev/null; then
+                notify-send -a "Pixel Shell" -i document-save "Резервная копия создана" "$out"
+            else
+                notify-send -a "Pixel Shell" -u critical -i dialog-error "Ошибка резервного копирования" "Не удалось создать архив"
+            fi
+        `, "bash", Settings.path, root.path, notesDir]);
     }
     function collectGarbage() {
         run("Очистка", ["pixel-rebuild", "gc"]);
@@ -361,7 +381,7 @@ Singleton {
         popupTimer.restart();
         appliedFile.reload();
         refreshGenerations();
-        Updates.refresh();
+        Updates.refresh(true);
     }
     // Итог висит во всплывашке несколько секунд, дальше — только в шторке
     Timer {

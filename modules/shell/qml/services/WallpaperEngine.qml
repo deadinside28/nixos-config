@@ -76,7 +76,13 @@ $(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\\(.*\\)"/\\1/p' "$vdf")"
                 for d in "$lib"/steamapps/workshop/content/431960/*/; do
                     [ -f "$d/project.json" ] || continue
                     d=\${d%/}
+                    id=\${d##*/}
                     jq -r --arg d "$d" '["item", $d, (.title // ""), ((.type // "") | ascii_downcase), (.preview // ""), (.file // "")] | @tsv' "$d/project.json" 2>/dev/null
+                    if [ -s "${root.frameDir}/$id.jpg" ]; then
+                        printf 'frame\\t%s\\t%s\\n' "$d" "${root.frameDir}/$id.jpg"
+                    elif [ -s "${root.frameDir}/scene-$id.png" ]; then
+                        printf 'frame\\t%s\\t%s\\n' "$d" "${root.frameDir}/scene-$id.png"
+                    fi
                 done
             done
         `]
@@ -89,6 +95,10 @@ $(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\\(.*\\)"/\\1/p' "$vdf")"
                     const f = line.split("\t");
                     if (f[0] === "assets" && !root.assetsDir)
                         root.assetsDir = f[1];
+                    if (f[0] === "frame" && f[1] && f[2]) {
+                        initialFrames[f[1]] = f[2];
+                        continue;
+                    }
                     if (f[0] !== "item")
                         continue;
                     const id = f[1].split("/").pop();
@@ -104,6 +114,8 @@ $(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\\(.*\\)"/\\1/p' "$vdf")"
                         file: f[5] ? f[1] + "/" + f[5] : ""
                     });
                 }
+                if (Object.keys(initialFrames).length > 0)
+                    root.frames = Object.assign({}, root.frames, initialFrames);
                 root.items = list.sort((a, b) => a.title.localeCompare(b.title));
                 root.scanned = true;
             }
@@ -149,15 +161,25 @@ $(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\\(.*\\)"/\\1/p' "$vdf")"
         const d = Settings.data;
         const item = items.find(i => i.dir === dir);
         if (item && item.type === "video" && item.file) {
+            // На NVIDIA hwdec=auto-safe поднимает CUDA-контекст (~250-350 МБ VRAM
+            // на каждый монитор). Программный декодер с 2 потоками даёт 1-2% CPU
+            // и экономит >500 МБ VRAM.
             const opts = [
                 "loop",
-                "hwdec=auto-safe",
+                "hwdec=no",
+                "vd-lavc-threads=2",
                 "vo=gpu",
                 "gpu-dumb-mode=yes",
-                "vd-lavc-dr=yes",
+                "scale=bilinear",
+                "cscale=bilinear",
+                "dscale=bilinear",
+                "dither=no",
+                "deband=no",
+                "swapchain-depth=2",
+                "cache=no",
                 "keep-open=yes",
-                "demuxer-max-bytes=16MiB",
-                "demuxer-max-back-bytes=4MiB",
+                "demuxer-max-bytes=8MiB",
+                "demuxer-max-back-bytes=2MiB",
                 "video-sync=display-desync"
             ];
             opts.push(d.engineSilent ? "no-audio" : "volume=" + d.engineVolume);

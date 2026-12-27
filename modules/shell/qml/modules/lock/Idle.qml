@@ -36,6 +36,7 @@ Scope {
     IdleInhibitor {
         enabled: Ui.caffeine
         window: PanelWindow {
+            visible: Ui.caffeine
             implicitWidth: 1
             implicitHeight: 1
             color: "transparent"

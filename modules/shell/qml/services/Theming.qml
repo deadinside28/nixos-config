@@ -52,7 +52,48 @@ Singleton {
     ]
     readonly property var presets: ["#4285f4", "#1e8e3e", "#f9ab00", "#d93025", "#a142f4", "#e8710a", "#12b5cb", "#e52592", "#5f6368"]
 
+    readonly property string themeSignature: {
+        const d = Settings.data;
+        return JSON.stringify({
+            img: Wallpapers.image,
+            colorSource: d.colorSource,
+            presetColor: d.presetColor,
+            schemeType: d.schemeType,
+            mode: root.mode,
+            themeApps: d.themeApps,
+            font: d.uiFont || Nix.uiFont,
+            fontWeight: d.uiFontWeight || Nix.uiFontStyle,
+            fontSize: d.uiFontSize || Nix.uiFontSize,
+            screenWallpapers: d.screenWallpapers,
+            wallpaperType: d.wallpaperType,
+            engineWallpaper: d.engineWallpaper,
+            engineScaling: d.engineScaling || "fill"
+        });
+    }
+
+    FileView {
+        id: sigFile
+        path: Settings.stateDir + "/theme.sig"
+        printErrors: false
+        atomicWrites: true
+        blockLoading: true
+    }
+    FileView {
+        id: colorsCheckFile
+        path: Settings.stateDir + "/colors.json"
+        printErrors: false
+        blockLoading: true
+    }
+
     function regenerate() {
+        debounce.restart();
+    }
+    function regenerateIfChanged() {
+        if (!Settings.loaded)
+            return;
+        const hasColors = colorsCheckFile.text().trim().length > 2;
+        if (hasColors && sigFile.text().trim() === root.themeSignature)
+            return;
         debounce.restart();
     }
 
@@ -91,7 +132,7 @@ Singleton {
     Connections {
         target: WallpaperEngine
         function onFramesChanged() {
-            root.regenerate();
+            root.regenerateIfChanged();
         }
     }
 
@@ -99,7 +140,7 @@ Singleton {
         target: Settings
         function onLoadedChanged() {
             if (Settings.loaded)
-                root.regenerate();
+                root.regenerateIfChanged();
         }
     }
 
@@ -132,9 +173,77 @@ Singleton {
                 console.warn("matugen завершился с кодом", code);
                 return;
             }
+            sigFile.setText(root.themeSignature);
+            const dark = Settings.data.darkMode;
+            const img = Wallpapers.image;
+            // Собираем обои и команды живых обоев для каждого монитора отдельно
+            const screenWalls = {};
+            const copyPairs = [];
+            for (const s of Quickshell.screens) {
+                const sImg = Wallpapers.imageFor(s.name);
+                if (sImg) {
+                    const dst = "/var/cache/pixel-greeter/wall-" + s.name.replace(/[^A-Za-z0-9._-]/g, "_");
+                    screenWalls[s.name] = dst;
+                    copyPairs.push(sImg + "\t" + dst);
+                }
+            }
+            const liveSpecs = {};
+            if (WallpaperEngine.scanned) {
+                for (const t of WallpaperEngine.targets) {
+                    const item = WallpaperEngine.items.find(i => i.dir === t.dir);
+                    if (item && item.type === "video" && item.file) {
+                        liveSpecs[t.screen] = {
+                            kind: "video",
+                            file: item.file,
+                            scaling: Settings.data.engineScaling || "fill"
+                        };
+                    } else if (t.dir) {
+                        liveSpecs[t.screen] = {
+                            kind: "scene",
+                            dir: t.dir,
+                            assetsDir: WallpaperEngine.assetsDir || "",
+                            scaling: Settings.data.engineScaling || "fill"
+                        };
+                    }
+                }
+            }
+            const metaJson = JSON.stringify({
+                dark: dark,
+                font: Settings.data.uiFont || Nix.uiFont,
+                fontWeightName: Settings.data.uiFontWeight || Nix.uiFontStyle,
+                fontSize: Settings.data.uiFontSize || Nix.uiFontSize,
+                wallpaper: img ? "/var/cache/pixel-greeter/wallpaper" : "",
+                screenWallpapers: screenWalls,
+                live: liveSpecs
+            });
+            // Синхронизируем палитру и обои каждого экрана в /var/cache/pixel-greeter атомарно
+            Quickshell.execDetached(["sh", "-c", `
+                if [ -w /var/cache/pixel-greeter ]; then
+                    if [ -f "$4/colors.json" ]; then
+                        cp -f -- "$4/colors.json" /var/cache/pixel-greeter/colors.json.tmp &&
+                        chmod 644 /var/cache/pixel-greeter/colors.json.tmp &&
+                        mv -f /var/cache/pixel-greeter/colors.json.tmp /var/cache/pixel-greeter/colors.json
+                    fi
+                    if [ -n "$1" ] && [ -f "$1" ]; then
+                        cp -f -- "$1" /var/cache/pixel-greeter/wallpaper.tmp &&
+                        chmod 644 /var/cache/pixel-greeter/wallpaper.tmp &&
+                        mv -f /var/cache/pixel-greeter/wallpaper.tmp /var/cache/pixel-greeter/wallpaper
+                    fi
+                    printf '%s\\n' "$3" | while IFS='	' read -r src dst; do
+                        if [ -n "$src" ] && [ -f "$src" ]; then
+                            cp -f -- "$src" "$dst.tmp" &&
+                            chmod 644 "$dst.tmp" &&
+                            mv -f "$dst.tmp" "$dst"
+                        fi
+                    done
+                    printf '%s\\n' "$2" > /var/cache/pixel-greeter/meta.json.tmp &&
+                    chmod 644 /var/cache/pixel-greeter/meta.json.tmp &&
+                    mv -f /var/cache/pixel-greeter/meta.json.tmp /var/cache/pixel-greeter/meta.json
+                fi
+            `, "sh", img, metaJson, copyPairs.join("\n"), Settings.stateDir]);
+
             if (!Settings.data.themeApps)
                 return;
-            const dark = Settings.data.darkMode;
             Quickshell.execDetached(["sh", "-c", `
                 gsettings set org.gnome.desktop.interface color-scheme '${dark ? "prefer-dark" : "prefer-light"}'
                 gsettings set org.gnome.desktop.interface gtk-theme '${dark ? "adw-gtk3-dark" : "adw-gtk3"}'
@@ -149,19 +258,28 @@ Singleton {
     function setIconTheme(name) {
         Settings.data.iconTheme = name;
         Quickshell.execDetached(["sh", "-c", `
-            gsettings set org.gnome.desktop.interface icon-theme '${name}'
-            for f in "${Settings.configDir}/gtk-3.0/settings.ini" "${Settings.configDir}/gtk-4.0/settings.ini"; do
+            name="$1"; cfg="$2"; state="$3"
+            gsettings set org.gnome.desktop.interface icon-theme "$name"
+            for f in "$cfg/gtk-3.0/settings.ini" "$cfg/gtk-4.0/settings.ini"; do
+                mkdir -p "$(dirname "$f")"
+                [ -e "$f" ] || printf '[Settings]\\n' > "$f"
                 [ -w "$f" ] || continue
-                if grep -q '^gtk-icon-theme-name=' "$f"; then
-                    sed -i "s|^gtk-icon-theme-name=.*|gtk-icon-theme-name=${name}|" "$f"
-                else
-                    sed -i "/^\\[Settings\\]/a gtk-icon-theme-name=${name}" "$f"
-                fi
+                awk -v val="$name" '
+                    BEGIN { found = 0; in_sec = 0 }
+                    /^\\[Settings\\]/ { in_sec = 1; print; next }
+                    /^\\[/ { if (in_sec && !found) { print "gtk-icon-theme-name=" val; found = 1 } in_sec = 0; print; next }
+                    in_sec && /^gtk-icon-theme-name=/ { print "gtk-icon-theme-name=" val; found = 1; next }
+                    { print }
+                    END {
+                        if (!in_sec && !found) print "[Settings]"
+                        if (!found) print "gtk-icon-theme-name=" val
+                    }
+                ' "$f" > "$f.tmp" && mv -f "$f.tmp" "$f"
             done
             # Значки самой оболочки (Qt) берутся при запуске — перезапускаем её.
-            printf 'QS_ICON_THEME=%s\\n' '${name}' > "${Settings.stateDir}/env"
+            printf 'QS_ICON_THEME=%s\\n' "$name" > "$state/env"
             sleep 0.5
             systemctl --user restart pixel-shell
-        `]);
+        `, "sh", name, Settings.configDir, Settings.stateDir]);
     }
 }

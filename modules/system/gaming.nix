@@ -1,10 +1,13 @@
 # Игры, стриминг и утилиты железа.
 {
+  config,
   pkgs,
   lib,
   host,
   ...
-}: {
+}: let
+  amdActive = host.amdGpu && !config.pixel.gpu.nvidia;
+in {
   hardware.steam-hardware.enable = true; # Поддержка Steam Controller
   programs.gpu-screen-recorder.enable = true;
 
@@ -34,6 +37,14 @@
       # Где libgbm искать бэкенды: 32-битный процесс пропустит 64-битный
       # каталог (не тот класс ELF) и найдёт свой, и наоборот.
       extraEnv.GBM_BACKENDS_PATH = "/run/opengl-driver/lib/gbm:/run/opengl-driver-32/lib/gbm";
+
+      # Глобальные флаги Proton из приложения «Pixel Proton» (~/.local/state/pixel-proton/env):
+      # подхватываются всеми играми Steam без ручного ввода параметров запуска.
+      extraProfile = ''
+        if [ -r "''${XDG_STATE_HOME:-$HOME/.local/state}/pixel-proton/env" ]; then
+          . "''${XDG_STATE_HOME:-$HOME/.local/state}/pixel-proton/env"
+        fi
+      '';
     };
     remotePlay.openFirewall = true;
   };
@@ -45,6 +56,6 @@
   };
 
   # Управление кулерами/частотами AMD (LACT)
-  systemd.packages = lib.optionals host.amdGpu [pkgs.lact];
-  systemd.services.lactd = lib.mkIf host.amdGpu {wantedBy = ["multi-user.target"];};
+  systemd.packages = lib.optionals amdActive [pkgs.lact];
+  systemd.services.lactd = lib.mkIf amdActive {wantedBy = ["multi-user.target"];};
 }

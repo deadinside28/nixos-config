@@ -95,17 +95,36 @@ Singleton {
         Settings.data.workspaceModes = w;
         reconcileSoon();
     }
+    // Задать режим сразу для всех столов монитора (чтобы на одном мониторе был
+    // тайлинг, а на другом — плавающие окна на всех его воркспейсах)
+    function setWorkspaces(ids, preset) {
+        const w = Object.assign({}, Settings.data.workspaceModes ?? {});
+        for (const id of ids) {
+            if (preset)
+                w[String(id)] = preset;
+            else
+                delete w[String(id)];
+        }
+        Settings.data.workspaceModes = w;
+        reconcileSoon();
+    }
     readonly property int activeWorkspace: Hyprland.focusedWorkspace?.id ?? 0
-    // Следующий режим для текущего стола (Super+Shift+Пробел, плитка шторки)
+    // Следующий режим для всех столов текущего монитора (Super+Shift+Пробел, плитка шторки)
     function cycleActive() {
         const id = activeWorkspace;
         if (id <= 0)
             return;
+        const mon = Hyprland.focusedMonitor?.name ?? "";
+        const monWs = mon
+            ? Hyprland.workspaces.values.filter(w => w.id > 0 && w.monitor?.name === mon).map(w => w.id)
+            : [];
+        const ids = monWs.length > 0 ? monWs : [id];
         const cur = effectivePreset(id);
         const i = presets.findIndex(x => x.value === cur);
         const next = presets[(i + 1) % presets.length].value;
-        setWorkspace(id, next === globalPreset ? "" : next);
-        Quickshell.execDetached(["notify-send", "-a", "Окна", "-t", "1500", "-i", "preferences-system-windows", "-h", "string:x-canonical-private-synchronous:pixel-window-mode", "Рабочий стол " + id + ": " + presetInfo(next).label]);
+        setWorkspaces(ids, next === globalPreset ? "" : next);
+        const label = mon ? ("Монитор " + mon) : ("Рабочий стол " + id);
+        Quickshell.execDetached(["notify-send", "-a", "Окна", "-t", "1500", "-i", "preferences-system-windows", "-h", "string:x-canonical-private-synchronous:pixel-window-mode", label + ": " + presetInfo(next).label]);
     }
 
     // Регулярное выражение классов для «Смешанного»
@@ -122,7 +141,7 @@ Singleton {
     }
     Timer {
         id: reconcileTimer
-        interval: 300
+        interval: 30
         onTriggered: clients.running = true
     }
     Process {

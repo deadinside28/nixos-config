@@ -75,12 +75,14 @@
         readonly property string storage: "${lib.getExe pixel-storage}"
         readonly property string store: "${lib.getExe pixel-store}"
         readonly property string taskman: "${lib.getExe pixel-taskman}"
+        readonly property string proton: "${lib.getExe pixel-proton}"
         readonly property string matugenConfig: "${matugenFull}"
         readonly property string matugenShellConfig: "${matugenShell}"
         readonly property string flake: "${flake}"
         readonly property string hostname: "${hostname}"
         readonly property string quickshellVersion: "${quickshell.version}"
         readonly property bool quickShare: ${lib.boolToString osConfig.pixel.system.services.quickShare}
+        readonly property bool scx: ${lib.boolToString osConfig.pixel.system.services.scx}
         // мониторы из hosts/<хост>/host.nix: стартовые режимы (hypr/host.lua)
         readonly property var hostMonitors: ${builtins.toJSON (map (m: let
             md =
@@ -156,6 +158,15 @@
     runtimeInputs = with pkgs; [coreutils procps util-linux pciutils systemd hyprland python3];
     text = ''
       exec ${lib.getExe pkgs.python3} ${./taskman.py} "$@"
+    '';
+  };
+
+  # Бэкенд «Pixel Proton»: глобальные флаги Proton, сканер Steam-игр и подмена DLL (DLSS/FSR/XeSS)
+  pixel-proton = pkgs.writeShellApplication {
+    name = "pixel-proton";
+    runtimeInputs = with pkgs; [coreutils python3];
+    text = ''
+      exec ${lib.getExe pkgs.python3} ${./proton.py} "$@"
     '';
   };
 
@@ -334,90 +345,8 @@
     '';
   };
 
-  # Распознавание текста: быстрые модели tesseract (tessdata_fast) — в разы
-  # быстрее обычных при почти той же точности на тексте с экрана.
-  tesseract = pkgs.tesseract.override {enableLanguages = [];};
-  tessdata = pkgs.linkFarm "tessdata-fast" (
-    [
-      {
-        name = "configs";
-        path = "${tesseract}/share/tessdata/configs";
-      }
-    ]
-    ++ lib.mapAttrsToList (lang: sha256: {
-      name = "${lang}.traineddata";
-      path = pkgs.fetchurl {
-        url = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/${lang}.traineddata";
-        inherit sha256;
-      };
-    }) {
-      eng = "1ckhf515c98ka8dcqfy80scz2hmm5j8w6gv8g5474jbp5ayj4hvx";
-      rus = "09gj9pmys39bkqb3m2adw6wja9j7aj5wyqq0n319w7ffdh1mwvp1";
-      ukr = "16xm7l5lzffc4aw3l02c0klcgjhg4h04njqjbx2g8cpdppi577nm";
-      deu = "0bdjrpi305fbw3mr7jwn2ykvj7m82rl6qqx942fqcb37nsxiklhr";
-      fra = "1jj56hgaqqvals8qg8hi17w9lfbx8zfjikny48qw304c5rb3gl6f";
-      spa = "0r5llq7a967qscy3gi4xmjkknzydy88i2jylpq0qz8bl4z808bkg";
-      ita = "09w8ims15m564wqgfbp47rfdnkm657045q0ssp2dl62ig0g9xy5q";
-      pol = "1ckrxzhmciviqw30z4jzw6n8bgqwpsvj4l9l6a6qjgg3q3dnqiy4";
-      jpn = "0k8vp61qv7id8ya573zj96a8svwjskr01idkykyzb19fdliyjp8z";
-      chi_sim = "0c7pw50k2svbszl89rbjj5k88ngh93lb97gk4a2ns78yvgqbdz55";
-      kor = "1cmkc08gv0d031jbdy1xf4zc8i1824dknlmkjwxqc1xzkcfy31bb";
-    }
-  );
-
-  # «Обвести и найти» и перевод экрана, как на Pixel. Строки текста ищет
-  # нейросеть PaddleOCR (RapidOCR, ONNX), каждую строку распознаёт tesseract,
-  # переводит Google — см. lens/lens_ocr.py.
-  lensPython = pkgs.python3.withPackages (ps: [ps.rapidocr-onnxruntime]);
-  pixel-lens-ocr = pkgs.writeShellApplication {
-    name = "pixel-lens-ocr";
-    runtimeInputs = [tesseract];
-    text = ''
-      export PIXEL_LENS_TESSDATA=${tessdata}
-      exec ${lensPython}/bin/python ${./lens/lens_ocr.py} "$@"
-    '';
-  };
-
-  # Оболочка рисует интерфейс, а тяжёлое делает этот скрипт:
-  #   pixel-lens shot <монитор> <файл>         — снимок экрана
-  #   pixel-lens crop <файл> <ШxВ+X+Y> <файл>  — вырезать область
-  #   pixel-lens ocr <файл> <языки>            — текст картинки
-  #   pixel-lens translate <файл> <языки> <в>  — абзацы с координатами,
-  #                                              цветами и переводом (TSV)
-  #   pixel-lens text <в> <текст>              — перевести строку
-  #   pixel-lens search <файл>                 — найти картинку в Google Lens
-  pixel-lens = pkgs.writeShellApplication {
-    name = "pixel-lens";
-    runtimeInputs = with pkgs; [grim imagemagick curl wl-clipboard xdg-utils coreutils pixel-lens-ocr];
-    text = ''
-      cmd=''${1:?команда}; shift
-      case "$cmd" in
-        shot)
-          grim -o "$1" "$2" ;;
-        crop)
-          magick "$1" -crop "$2" +repage "$3" ;;
-        ocr)
-          pixel-lens-ocr text "$1" "''${2:-eng+rus}" ;;
-        translate)
-          pixel-lens-ocr translate "$1" "''${2:-eng+rus}" "''${3:-ru}" ;;
-        text)
-          pixel-lens-ocr string "$1" "$2" ;;
-        search)
-          # Google Lens принимает картинку и отвечает адресом страницы с результатами
-          url=$(curl -s -o /dev/null -w '%{redirect_url}' \
-            -F "encoded_image=@$1;type=image/png" -F "image_url=" -F "sbisrc=Chromium" \
-            "https://lens.google.com/v3/upload?hl=ru" || true)
-          if [ -n "$url" ]; then
-            xdg-open "$url"
-          else
-            # не вышло — картинка в буфер, Lens в браузере (там Ctrl+V)
-            wl-copy --type image/png < "$1"
-            xdg-open "https://lens.google.com/"
-          fi ;;
-        *) echo "pixel-lens shot|crop|ocr|text|translate|search" >&2; exit 1 ;;
-      esac
-    '';
-  };
+  # «Обвести и найти» и перевод экрана вынесены в ./lens.nix
+  inherit (import ./lens.nix {inherit pkgs lib;}) pixel-lens;
 
   # Пересборка из «Настройки → Система». Сборка идёт от пользователя
   # (flake лежит в домашней папке, root на чужой git-репозиторий ругается),
@@ -439,15 +368,26 @@
       case "$mode" in
         rollback)
           echo "::stage Жду подтверждения…"
-          sudo_sh '/run/current-system/sw/bin/nixos-rebuild switch --rollback'
-          echo "::stage Откат выполнен"
+          sudo_sh '/run/current-system/sw/bin/nixos-rebuild boot --rollback'
+          echo "::stage Откат подготовлен. Выберите нужную видеокарту при перезагрузке"
+          exit 0 ;;
+        rollback-to)
+          gen="''${2:-}"
+          if [[ ! "$gen" =~ ^[0-9]+$ ]]; then
+            echo "Укажите номер поколения" >&2
+            exit 1
+          fi
+          echo "::stage Жду подтверждения для поколения $gen…"
+          sudo_sh '/run/current-system/sw/bin/nix-env -p /nix/var/nix/profiles/system --switch-generation "$1" && /nix/var/nix/profiles/system/bin/switch-to-configuration boot' "$gen"
+          echo "::stage Поколение $gen выбрано для следующей загрузки"
           exit 0 ;;
         gc)
           days=$(${lib.getExe pkgs.jq} -r '.nix.gcDays // 14' "$flake/system.json" 2>/dev/null || echo 14)
+          [[ "$days" =~ ^[0-9]+$ ]] || days=14
           echo "::stage Чищу пользовательские поколения…"
           nix-collect-garbage --delete-older-than "''${days}d"
           echo "::stage Жду подтверждения для системных поколений…"
-          sudo_sh "/run/current-system/sw/bin/nix-collect-garbage --delete-older-than ''${days}d && /run/current-system/bin/switch-to-configuration boot"
+          sudo_sh '/run/current-system/sw/bin/nix-collect-garbage --delete-older-than "$1" && /run/current-system/bin/switch-to-configuration boot' "''${days}d"
           echo "::stage Очистка завершена"
           exit 0 ;;
         switch|boot|build) ;;
@@ -474,6 +414,25 @@
         exit 0
       fi
 
+      # Профиль хранит всё поколение. При switch активируем вариант текущей
+      # видеокарты, при boot ставим основное поколение со всеми специализациями.
+      target="$out"
+      if [ "$mode" = switch ]; then
+        if [ -r /run/current-system/etc/pixel-gpu ]; then
+          gpu=$(cat /run/current-system/etc/pixel-gpu)
+        else
+          gpu=$(cat "$out/etc/pixel-gpu")
+        fi
+        case "$gpu" in amd|nvidia) ;; *) exit 1 ;; esac
+        if [[ $(cat "$out/etc/pixel-gpu") != "$gpu" ]]; then
+          target="$out/specialisation/$gpu"
+        fi
+        if [[ ! -x "$target/bin/switch-to-configuration" || $(cat "$target/etc/pixel-gpu") != "$gpu" ]]; then
+          echo "::stage В новом поколении отсутствует профиль $gpu"
+          exit 1
+        fi
+      fi
+
       # Настройка порталов до переключения: xdg-desktop-portal — служба
       # systemd --user, switch её не перезапускает, и она жила бы со старой
       # (например, без своего диалога выбора файлов)
@@ -481,7 +440,7 @@
       before=$(portals)
 
       echo "::stage Жду подтверждения…"
-      sudo_sh '/run/current-system/sw/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" && "$1/bin/switch-to-configuration" "$2"' "$out" "$mode"
+      sudo_sh '/run/current-system/sw/bin/nix-env -p /nix/var/nix/profiles/system --set "$1" && "$3/bin/switch-to-configuration" "$2"' "$out" "$mode" "$target"
 
       if [ "$mode" = switch ] && [ "$(portals)" != "$before" ]; then
         echo "Настройка порталов изменилась — перезапускаю xdg-desktop-portal"
@@ -491,6 +450,8 @@
     '';
   };
 in {
+  imports = [./desktop-entries.nix];
+
   # `import Pixel.MD3E` в своих QML-приложениях и `qs -c pixel` из терминала
   home.sessionVariables.QML_IMPORT_PATH = "${md3e}/${md3e.qmlPath}";
 
@@ -507,6 +468,7 @@ in {
     pixel-store-open
     pixel-metrics
     pixel-taskman
+    pixel-proton
     pixel-automount
   ];
 
@@ -522,7 +484,7 @@ in {
   systemd.user.services.pixel-shell = {
     Unit = {
       Description = "Pixel Shell (Quickshell)";
-      PartOf = ["graphical-session.target"];
+      PartOf = ["graphical-session.target" "hyprland-session.target"];
       After = ["graphical-session.target"];
       X-Restart-Triggers = ["${./qml}" "${md3e}" "${matugenFull}" "${shaders}"];
     };
@@ -536,6 +498,15 @@ in {
       # перезапуск оболочки их не трогает.
       Environment = [
         "QT_QPA_PLATFORM=wayland"
+        # На NVIDIA Qt6 с OpenGL принудительно откатывается на `basic` render loop
+        # (QTBUG-95817) с фиксированным таймером ~60 FPS без VSync — отсюда рывки
+        # анимаций и прокрутки на 100 Гц. Vulkan RHI включает нативный threaded loop
+        # на полной частоте монитора (100 Гц) без лагов.
+        "QSG_RHI_BACKEND=vulkan"
+        # Страховка: не допускаем инжект Vulkan-слоя MangoHud в Qt6-оболочку,
+        # иначе libMangoHud может крашить Qt6 при пересоздании swapchain.
+        "MANGOHUD=0"
+        "DISABLE_MANGOHUD=1"
         "QML_IMPORT_PATH=${md3e}/${md3e.qmlPath}"
         # Mesa на каждый GL-контекст (у каждого окна оболочки свой) заводит
         # поток glthread и поток драйвера (u_threaded_context) со своими
@@ -616,104 +587,6 @@ in {
     enable = true;
     allowImages = true;
     systemdTargets = ["hyprland-session.target"];
-  };
-
-  # «Настройки» в лаунчере и меню приложений
-  xdg.desktopEntries.pixel-shell-settings = {
-    name = "Настройки";
-    genericName = "Настройки системы";
-    comment = "Сеть, экран, звук, обои, приложения, службы и параметры NixOS";
-    icon = "pixel-shell-settings";
-    exec = "pixel-shell settings toggle";
-    categories = ["Settings" "System"];
-  };
-
-  # «Диспетчер задач» в стиле MD3E (Ctrl+Shift+Escape или из лаунчера)
-  xdg.desktopEntries.pixel-shell-taskmanager = {
-    name = "Диспетчер задач";
-    genericName = "Мониторинг системы и процессов";
-    comment = "Процессы, автозагрузка, службы и нагрузка ЦП, ОЗУ, ГПУ (3D, декодер, кодер), дисков и сети";
-    icon = "pixel-shell-taskmanager";
-    exec = "pixel-shell taskmanager toggle";
-    categories = ["System" "Monitor" "Utility"];
-  };
-
-  xdg.desktopEntries.pixel-shell-notes = {
-    name = "Заметки";
-    genericName = "Заметки";
-    comment = "Заметки в Markdown: папки, поиск, закреплённые";
-    icon = "pixel-shell-notes";
-    exec = "pixel-shell notes open";
-    categories = ["Office" "Utility"];
-  };
-  xdg.desktopEntries.pixel-shell-calendar = {
-    name = "Календарь";
-    genericName = "Календарь";
-    comment = "События, повторы, напоминания, импорт и экспорт .ics";
-    icon = "pixel-shell-calendar";
-    exec = "pixel-calendar %f";
-    categories = ["Office" "Calendar"];
-    mimeType = ["text/calendar"];
-  };
-
-  xdg.desktopEntries.pixel-shell-store = {
-    name = "Магазин";
-    genericName = "Установка приложений";
-    comment = "Приложения из Nixpkgs, Chaotic-Nyx и Flatpak";
-    icon = "pixel-shell-store";
-    exec = "pixel-store-open %u";
-    mimeType = ["x-scheme-handler/appstream"];
-    categories = ["System" "PackageManager"];
-  };
-
-  # «Файлы» — свой проводник оболочки; он же открывает папки по умолчанию
-  # (inode/directory в modules/system/nemo.nix).
-  xdg.desktopEntries.pixel-shell-files = {
-    name = "Файлы";
-    genericName = "Файловый менеджер";
-    comment = "Папки, загрузки, диски и корзина";
-    icon = "pixel-shell-files";
-    exec = "pixel-shell files open %U";
-    categories = ["System" "FileManager" "Utility"];
-    mimeType = ["inode/directory"];
-  };
-
-  # Архиватор оболочки: zip, 7z, rar, tar — отдельным окном
-  # Окна без пункта в меню, но со своим значком на панели задач
-  xdg.desktopEntries.pixel-shell-quickshare = {
-    name = "Quick Share";
-    comment = "Отправить файлы на телефон";
-    icon = "pixel-shell-quickshare";
-    exec = "pixel-share %F";
-    noDisplay = true;
-  };
-  xdg.desktopEntries.pixel-shell-update = {
-    name = "Обновление системы";
-    icon = "pixel-shell-update";
-    exec = "pixel-shell settings open system";
-    noDisplay = true;
-  };
-
-  xdg.desktopEntries.pixel-shell-archive = {
-    name = "Архиватор";
-    genericName = "Архивы";
-    comment = "Открыть, распаковать и дополнить zip, 7z, rar, tar";
-    icon = "pixel-shell-archive";
-    exec = "pixel-shell archive open %f";
-    categories = ["Utility" "Archiving" "Compression"];
-    mimeType = [
-      "application/zip"
-      "application/x-7z-compressed"
-      "application/vnd.rar"
-      "application/x-rar"
-      "application/x-tar"
-      "application/x-compressed-tar"
-      "application/x-xz-compressed-tar"
-      "application/x-zstd-compressed-tar"
-      "application/x-bzip2-compressed-tar"
-      "application/gzip"
-    ];
-    noDisplay = true;
   };
 
   # Каталоги, куда оболочка пишет сама.

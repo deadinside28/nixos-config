@@ -36,8 +36,6 @@
     google-antigravity # Antigravity 2.0 (агентский менеджер и оркестратор)
     google-antigravity-ide # Antigravity IDE
     google-antigravity-cli # agy CLI (заменил устаревший gemini-cli)
-    ollama-rocm
-    opencode
 
     # --- Сеть и SSH в «Файлах» ---
     openssh
@@ -66,7 +64,7 @@
     gsettings-desktop-schemas
 
     # --- Железо, игры и лаунчеры ---
-    lact # панель управления AMD (RX 7800 XT)
+    lact # панель управления GPU (для профиля AMD)
     lutris
     heroic
     protonplus
@@ -77,7 +75,23 @@
     # --- Интернет и медиа ---
     google-chrome
     telegram-desktop
-    ytmdesktop
+    # Обход бага сборки в nixpkgs-unstable: JS extract-zip обрывается на распаковке
+    # electron.zip в buildPhase (выход с кодом 0 без out/), подменяем на системный unzip.
+    (ytmdesktop.overrideAttrs (old: {
+      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [unzip];
+      preBuild =
+        (old.preBuild or "")
+        + ''
+          cat > node_modules/extract-zip/index.js <<'EOF'
+          const { execFileSync } = require("child_process");
+          const fs = require("fs");
+          module.exports = async function extract(source, opts) {
+            fs.mkdirSync(opts.dir, { recursive: true });
+            execFileSync("unzip", ["-oq", source, "-d", opts.dir]);
+          };
+          EOF
+        '';
+    }))
     qbittorrent
     loupe
     mpv
@@ -101,7 +115,7 @@
     # --- Архиваторы ---
     unzip
     p7zip
-    unar
+    unrar # вместо unar (gnustep-base сломан в текущем nixpkgs-unstable)
 
     # --- Виртуализация ---
     winboat

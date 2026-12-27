@@ -28,7 +28,15 @@ Rectangle {
 
     implicitHeight: 40
     implicitWidth: row.implicitWidth + (variant === "text" ? 24 : 48)
-    radius: height / 2
+    // MD3 Expressive: кнопка сжимает скругление при нажатии (пружинный морфинг формы)
+    radius: stateLayer.pressed ? Theme.radius.m : height / 2
+    Behavior on radius {
+        NumberAnimation {
+            duration: Theme.anim.expressiveFastSpatialDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.anim.expressiveFastSpatial
+        }
+    }
     color: {
         if (variant === "text" || variant === "outlined")
             return "transparent";
@@ -66,6 +74,7 @@ Rectangle {
     }
 
     StateLayer {
+        id: stateLayer
         color: root.fg
         disabled: root.disabled
         onClicked: root.clicked()

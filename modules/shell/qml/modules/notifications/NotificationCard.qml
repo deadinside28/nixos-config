@@ -18,6 +18,31 @@ Item {
     signal closed
 
     readonly property bool critical: notification?.urgency === NotificationUrgency.Critical
+    readonly property string previewSource: {
+        const img = String(notification?.image ?? "");
+        if (img !== "") {
+            if (img.startsWith("image://icon/")) {
+                const rest = img.slice("image://icon/".length);
+                if (rest.startsWith("/"))
+                    return "file://" + rest;
+                if (rest.startsWith("file://"))
+                    return rest;
+            } else {
+                return img.startsWith("/") ? ("file://" + img) : img;
+            }
+        }
+        const ai = String(notification?.appIcon ?? "");
+        if (ai.startsWith("/") || ai.startsWith("file://"))
+            return ai.startsWith("/") ? ("file://" + ai) : ai;
+        return "";
+    }
+    readonly property bool hasLargePreview: !popup && previewSource !== ""
+    readonly property string headerIcon: {
+        const ic = Notifs.icon(notification);
+        if (hasLargePreview && (ic.startsWith("/") || ic.startsWith("file://") || ic.startsWith("image://icon//") || ic.startsWith("image://icon/file://")))
+            return "";
+        return ic;
+    }
     property bool expanded: false
 
     implicitHeight: card.implicitHeight
@@ -91,7 +116,7 @@ Item {
                     ClippingRectangle {
                         anchors.fill: parent
                         radius: 20
-                        visible: root.notification.image !== ""
+                        visible: !root.hasLargePreview && root.notification.image !== ""
                         color: "transparent"
                         Image {
                             anchors.fill: parent
@@ -103,25 +128,25 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 20
-                        visible: root.notification.image === ""
+                        visible: root.hasLargePreview || root.notification.image === ""
                         color: root.critical ? Theme.error : Theme.primaryContainer
                         AppIcon {
                             anchors.centerIn: parent
                             size: 24
-                            icon: Notifs.icon(root.notification)
+                            icon: root.headerIcon
                             visible: icon !== ""
                         }
                         MIcon {
                             anchors.centerIn: parent
-                            visible: Notifs.icon(root.notification) === ""
-                            icon: root.critical ? "priority_high" : "notifications"
+                            visible: root.headerIcon === ""
+                            icon: root.critical ? "priority_high" : (root.notification.appName === "Скриншот" ? "screenshot_region" : root.notification.appName === "Запись экрана" ? "screen_record" : "notifications")
                             fill: 1
                             color: root.critical ? Theme.fgError : Theme.fgPrimaryContainer
                         }
                     }
                     // маленький значок приложения поверх картинки
                     AppIcon {
-                        visible: root.notification.image !== "" && !root.notification.image.startsWith("image://icon/") && Notifs.icon(root.notification) !== ""
+                        visible: !root.hasLargePreview && root.notification.image !== "" && !root.notification.image.startsWith("image://icon/") && Notifs.icon(root.notification) !== ""
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: -2
@@ -178,10 +203,26 @@ Item {
                 }
             }
 
+            // Большое превью картинки (скриншоты, кадры записи экрана)
+            ClippingRectangle {
+                visible: root.hasLargePreview
+                Layout.fillWidth: true
+                implicitHeight: 152
+                radius: Theme.radius.m
+                color: Theme.surfaceContainerHighest
+                Image {
+                    anchors.fill: parent
+                    source: root.hasLargePreview ? root.previewSource : ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 480
+                    asynchronous: true
+                }
+            }
+
             // Действия
             Flow {
                 Layout.fillWidth: true
-                Layout.leftMargin: 52
+                Layout.leftMargin: root.hasLargePreview ? 0 : 52
                 spacing: 8
                 visible: actions.count > 0
                 Repeater {

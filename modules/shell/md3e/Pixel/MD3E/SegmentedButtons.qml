@@ -44,26 +44,30 @@ RowLayout {
             }
             Behavior on topLeftRadius {
                 NumberAnimation {
-                    duration: Theme.anim.fast
-                    easing.type: Easing.OutCubic
+                    duration: Theme.anim.expressiveFastSpatialDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.anim.expressiveFastSpatial
                 }
             }
             Behavior on bottomLeftRadius {
                 NumberAnimation {
-                    duration: Theme.anim.fast
-                    easing.type: Easing.OutCubic
+                    duration: Theme.anim.expressiveFastSpatialDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.anim.expressiveFastSpatial
                 }
             }
             Behavior on topRightRadius {
                 NumberAnimation {
-                    duration: Theme.anim.fast
-                    easing.type: Easing.OutCubic
+                    duration: Theme.anim.expressiveFastSpatialDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.anim.expressiveFastSpatial
                 }
             }
             Behavior on bottomRightRadius {
                 NumberAnimation {
-                    duration: Theme.anim.fast
-                    easing.type: Easing.OutCubic
+                    duration: Theme.anim.expressiveFastSpatialDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.anim.expressiveFastSpatial
                 }
             }
 

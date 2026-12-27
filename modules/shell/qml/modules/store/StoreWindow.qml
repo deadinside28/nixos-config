@@ -138,9 +138,16 @@ Scope {
                 return out;
             }
 
+            WindowBar {
+                id: winBar
+                window: win
+                icon: "storefront"
+            }
+
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 16
+                anchors.topMargin: winBar.height + 16
                 spacing: 12
 
                 // --- Шапка ----------------------------------------------------------

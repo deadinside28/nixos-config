@@ -91,7 +91,7 @@
         modules = [
           chaotic.nixosModules.default
           ({pkgs, ...}: {
-            boot.kernelPackages = pkgs.linuxPackages_cachyos;
+            boot.kernelPackages = pkgs.linuxPackages_cachyos-eac-bin;
             nixpkgs.overlays = [antigravity-nix.overlays.default];
           })
 
@@ -114,6 +114,7 @@
       };
   in {
     nixosConfigurations = lib.genAttrs hostNames mkHost;
+    packages.x86_64-linux.pixel-keyring = nixpkgs.legacyPackages.x86_64-linux.callPackage ./modules/keyring {};
 
     # nix flake check: файловые операции «Файлов» со сбоями и очистка
     # данных в разделе «Память» (modules/shell/*-test.sh)
@@ -186,7 +187,9 @@
         lib' = pkgs.callPackage ./modules/shell/md3e/package.nix {};
         qt = pkgs.qt6;
       in
-        pkgs.runCommand "pixel-md3e-test" {} ''
+        pkgs.runCommand "pixel-md3e-test" {
+          FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.dejavu_fonts];};
+        } ''
           mkdir -p state/pixel-shell
           echo '{"darkMode": false, "uiFontSize": 13}' > state/pixel-shell/settings.json
           export LANG=C.UTF-8 HOME=$PWD XDG_STATE_HOME=$PWD/state QT_QPA_PLATFORM=offscreen \

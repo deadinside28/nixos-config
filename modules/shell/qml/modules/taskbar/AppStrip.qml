@@ -46,6 +46,9 @@ Item {
         // Ищем соответствие в Hyprland.toplevels по wayland-объекту или совпадению класса/заголовка
         for (const h of hyprToplevels) {
             if (h.wayland === tl) {
+                const wsName = h.workspace?.name ?? h.lastIpcObject?.workspace?.name ?? "";
+                if (wsName === "special:minimized")
+                    return true;
                 const wsId = h.workspace?.id ?? h.lastIpcObject?.workspace?.id ?? -1;
                 return activeWsIds.includes(wsId);
             }
@@ -53,6 +56,9 @@ Item {
         for (const h of hyprToplevels) {
             const cls = h.lastIpcObject?.class ?? h.wayland?.appId ?? "";
             if (cls === tl.appId && (h.title === tl.title || h.lastIpcObject?.title === tl.title)) {
+                const wsName = h.workspace?.name ?? h.lastIpcObject?.workspace?.name ?? "";
+                if (wsName === "special:minimized")
+                    return true;
                 const wsId = h.workspace?.id ?? h.lastIpcObject?.workspace?.id ?? -1;
                 return activeWsIds.includes(wsId);
             }
